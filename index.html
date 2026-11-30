@@ -1866,9 +1866,15 @@
         document.getElementById('form-print-job')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!CURRENT_USER_ID) return;
+            const plateName = document.getElementById('pj-name').value.trim();
+            const printerName = document.getElementById('pj-printer').value.trim();
+            const units = Number(document.getElementById('pj-units').value || 1);
             const estimatedMinutes = readDuration('pj-hours', 'pj-minutes');
             const materialsUsed = readEstimatedFilaments();
             const grams = materialsUsed ? materialsUsed.reduce((sum, item) => sum + item.estimatedGrams, 0) : 0;
+            if (!plateName || !printerName || !Number.isInteger(units) || units < 1) {
+                showToast('Introduce un nombre, una impresora y un número entero de unidades mayor que cero.', 'error'); return;
+            }
             if (!Number.isFinite(estimatedMinutes) || estimatedMinutes <= 0) {
                 showToast('Introduce un tiempo estimado válido de OrcaSlicer.', 'error'); return;
             }
@@ -1878,15 +1884,15 @@
             const firstMaterial = materialsUsed[0];
             try {
                 await addDoc(printJobsRef(), {
-                    name: document.getElementById('pj-name').value.trim(),
+                    name: plateName,
                     product: document.getElementById('pj-product').value.trim(),
-                    printer: document.getElementById('pj-printer').value.trim(),
+                    printer: printerName,
                     materialsUsed,
                     // Campos de compatibilidad para registros antiguos y resúmenes actuales.
                     materialId: firstMaterial.materialId,
                     materialName: firstMaterial.materialName,
                     color: firstMaterial.color,
-                    units: Math.max(1, Number(document.getElementById('pj-units').value || 1)),
+                    units,
                     estimatedGrams: grams,
                     estimatedMinutes,
                     actualGrams: null,
