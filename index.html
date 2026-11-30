@@ -1999,6 +1999,16 @@
             const value = Number(field && field.value !== '' ? field.value : 0);
             return Number.isFinite(value) ? Math.max(0, value) : 0;
         };
+        // Conserva los valores configurados por el usuario; los importes de cada placa son temporales.
+        let manualFallbackKgPrice = priceCalcValue('filament');
+        let standardWastePercent = priceCalcValue('waste');
+        document.getElementById('pc-filament')?.addEventListener('input', () => {
+            manualFallbackKgPrice = priceCalcValue('filament');
+        });
+        document.getElementById('pc-waste')?.addEventListener('input', () => {
+            standardWastePercent = priceCalcValue('waste');
+        });
+
         const priceCalcEuro = (value) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number.isFinite(value) ? value : 0);
         const priceCalcPct = (value) => (Number.isFinite(value) ? value : 0).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' %';
         const priceCalcRound = (value, step) => step > 0 ? Math.ceil((value - 1e-9) / step) * step : value;
@@ -2130,7 +2140,7 @@
                 ? Math.max(0, Number(job.actualMinutes))
                 : Math.max(0, Number(job.estimatedMinutes || 0));
 
-            const fallbackKgPrice = priceCalcValue('filament');
+            const fallbackKgPrice = manualFallbackKgPrice;
             let weightedMaterialCost = 0;
             let weightedReferenceGrams = 0;
             const missingPrices = [];
@@ -2183,8 +2193,8 @@
             setInput('setup', setupMinutes);
             setInput('handling', 0);
             setInput('finish', finishMinutesTotal / units);
-            // Si el consumo real ya se ha anotado, no se añade el desperdicio estimado otra vez.
-            if (actualsUsed.grams) setInput('waste', 0);
+            // El desperdicio se pone a cero solo para el consumo real; los trabajos estimados recuperan el ajuste habitual.
+            setInput('waste', actualsUsed.grams ? 0 : standardWastePercent);
 
             currentPriceSource = {
                 id: job.id,
@@ -2264,6 +2274,8 @@
         document.getElementById('pc-print')?.addEventListener('click', () => window.print());
         document.getElementById('pc-reset')?.addEventListener('click', () => {
             priceCalcForm?.reset();
+            manualFallbackKgPrice = priceCalcValue('filament');
+            standardWastePercent = priceCalcValue('waste');
             currentPriceSource = null;
             const sourceNote = document.getElementById('pc-source-note');
             if (sourceNote) {
