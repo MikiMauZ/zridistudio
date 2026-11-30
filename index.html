@@ -94,7 +94,7 @@
                 </div>
                 
                 <div class="pt-2">
-                    <button type="button" id="btn-login" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-md transition-colors">
+                    <button type="submit" id="btn-login" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-md transition-colors">
                         Iniciar Sesión
                     </button>
                 </div>
@@ -618,7 +618,8 @@
         const emailInput = document.getElementById('auth-email');
         const passwordInput = document.getElementById('auth-password');
 
-        document.getElementById('btn-login')?.addEventListener('click', async () => {
+        document.getElementById('auth-form')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
             try {
                 await signInWithEmailAndPassword(auth, emailInput.value, passwordInput.value);
                 showToast('Sesión iniciada correctamente');
@@ -626,11 +627,6 @@
                 console.error('Login error:', error);
                 showToast('Error: Correo o contraseña incorrectos', 'error');
             }
-        });
-
-        document.getElementById('auth-form')?.addEventListener('submit', (event) => {
-            event.preventDefault();
-            document.getElementById('btn-login')?.click();
         });
 
         document.getElementById('btn-logout')?.addEventListener('click', () => {
@@ -1809,7 +1805,15 @@
 
         function updateProductionUI() {
             const active = printJobs.filter(j => ['En cola', 'Imprimiendo'].includes(j.status));
-            const queuedMinutes = active.reduce((sum, j) => sum + Number(j.estimatedMinutes || 0), 0);
+            const now = Date.now();
+            const queuedMinutes = active.reduce((sum, j) => {
+                let remaining = Math.max(0, Number(j.estimatedMinutes || 0));
+                if (j.status === 'Imprimiendo' && j.startedAt) {
+                    const startedAt = new Date(j.startedAt).getTime();
+                    if (Number.isFinite(startedAt)) remaining = Math.max(0, remaining - Math.max(0, (now - startedAt) / 60000));
+                }
+                return sum + remaining;
+            }, 0);
             const actualMinutes = printJobs.filter(j => ['Terminada', 'Parcial', 'Fallida'].includes(j.status)).reduce((sum, j) => sum + Number(j.actualMinutes || 0), 0);
             const actualGrams = printJobs.filter(j => ['Terminada', 'Parcial', 'Fallida'].includes(j.status)).reduce((sum, j) => sum + Number(j.actualGrams || 0), 0);
             document.getElementById('production-kpis').innerHTML = `
