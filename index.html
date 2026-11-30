@@ -1214,6 +1214,30 @@
 
         // ---------- ACCIONES COMPARTIDAS ----------
         window.deleteDocItem = async (col, id, matId = null, grams = 0, isFromStock = false, prodId = null) => {
+            if (col === 'materials') {
+                const usedByProducts = products.some(item => item.materialId === id);
+                const usedBySales = sales.some(item => item.materialId === id);
+                const usedByPrintJobs = printJobs.some(job =>
+                    job.materialId === id || (Array.isArray(job.materialsUsed) && job.materialsUsed.some(entry => entry.materialId === id))
+                );
+                if (usedByProducts || usedBySales || usedByPrintJobs) {
+                    showToast('No se puede borrar esta bobina porque está vinculada a productos, ventas o producción. Pon el stock a cero o renómbrala como agotada para conservar el histórico.', 'error');
+                    return;
+                }
+            }
+
+            if (col === 'products') {
+                const product = products.find(item => item.id === id);
+                const hasStock = Number(product?.stock || 0) > 0;
+                const hasSales = sales.some(item => item.productId === id ||
+                    (product && item.projectName === 'Venta Stock: ' + product.name)
+                );
+                if (hasStock || hasSales) {
+                    showToast('No se puede borrar este producto mientras tenga stock o ventas asociadas. Pon el stock a cero y consérvalo para mantener el histórico.', 'error');
+                    return;
+                }
+            }
+
             if (!confirm('¿Seguro que quieres borrar esto de forma permanente?')) return;
 
             try {
