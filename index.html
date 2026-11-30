@@ -157,7 +157,7 @@
 
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                         <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <i class="fa-solid fa-store text-slate-500"></i> Valor del Stock Fabricado
+                            <i class="fa-solid fa-store text-slate-500"></i> Stock disponible · PVP potencial
                         </h3>
                         <div id="dashboard-catalog-stock"></div>
                     </div>
@@ -170,7 +170,7 @@
                     <p class="text-xs text-slate-500 mb-4">Los cobros de pedidos se asignan a la fecha del pedido; las compras de bobinas no aparecen por mes porque las fichas actuales no guardan su fecha de compra.</p>
                     <div id="dashboard-monthly" class="space-y-3"></div>
                     <div class="flex gap-4 mt-4 text-xs text-slate-500">
-                        <span><span class="inline-block w-3 h-3 rounded-sm bg-indigo-500 align-middle mr-1"></span>Ingresos</span>
+                        <span><span class="inline-block w-3 h-3 rounded-sm bg-indigo-500 align-middle mr-1"></span>Cobros</span>
                         <span><span class="inline-block w-3 h-3 rounded-sm bg-orange-400 align-middle mr-1"></span>Gastos</span>
                     </div>
                 </div>
@@ -455,7 +455,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
                     <div>
                         <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-print text-indigo-600"></i> Producción</h2>
-                        <p class="text-sm text-slate-500 mt-1">Una ficha por placa de OrcaSlicer. Los gramos y tiempos son de la placa completa.</p>
+                        <p class="text-sm text-slate-500 mt-1">Una ficha por placa e intento de OrcaSlicer. Los gramos y tiempos son de la placa completa. Si una impresión falla y la repites, crea otra ficha para conservar el consumo y las horas de ambos intentos.</p>
                     </div>
                     <span class="text-xs text-slate-500 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2">Registro nuevo · No modifica ventas ni bobinas</span>
                 </div>
@@ -2193,6 +2193,16 @@
         // ---------- ENLACE PRODUCCIÓN -> CALCULADORA ----------
         let currentPriceSource = null;
 
+        window.clearPriceSource = function() {
+            currentPriceSource = null;
+            const sourceNote = document.getElementById('pc-source-note');
+            if (sourceNote) {
+                sourceNote.textContent = '';
+                sourceNote.classList.add('hidden');
+            }
+            showToast('Se ha quitado la referencia de la placa; los valores de la calculadora se mantienen.');
+        };
+
         window.calculatePrintJobCost = function(id) {
             const job = printJobs.find(item => item.id === id);
             if (!job) {
@@ -2223,7 +2233,7 @@
             const fallbackKgPrice = manualFallbackKgPrice;
             let weightedMaterialCost = 0;
             let weightedReferenceGrams = 0;
-            const missingPrices = [];
+            const missingPrices = entries.length ? [] : (referenceGrams > 0 ? ['Material sin bobina asociada'] : []);
             const materialBreakdown = [];
 
             entries.forEach(entry => {
@@ -2310,6 +2320,7 @@
                     note += '<p class="mt-2 text-amber-800 font-medium">La placa figura como ' + safeText(job.status) + '. El coste refleja este intento de producción y no necesariamente el coste estándar de una unidad vendible.</p>';
                 }
                 note += '<p class="mt-2 text-xs">Preparación/retirada y acabados registrados se incorporan al trabajo manual. Puedes ajustar cualquier campo; no se modifica ni se guarda ningún dato de la placa.</p>';
+                note += '<button type="button" onclick="window.clearPriceSource()" class="mt-3 border border-indigo-300 rounded-md px-3 py-1.5 text-xs font-medium hover:bg-indigo-100">Quitar referencia de esta placa</button>';
                 sourceNote.innerHTML = note;
                 sourceNote.classList.remove('hidden');
             }
