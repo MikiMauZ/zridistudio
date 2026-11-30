@@ -366,21 +366,20 @@
                             <input required id="pj-printer" type="text" maxlength="60" list="printer-suggestions" placeholder="Ej. AD5X, Kobra 4, M5 Pro…" class="w-full border rounded-md p-2">
                             <datalist id="printer-suggestions"><option value="AD5X"><option value="Anycubic Kobra 4"><option value="M5 Pro"></datalist>
                         </div>
-                        <div class="lg:col-span-2">
-                            <label for="pj-material" class="block text-xs font-medium text-slate-600 mb-1">Bobina / material (opcional)</label>
-                            <select id="pj-material" class="material-select w-full border rounded-md p-2 bg-white"><option value="">Sin seleccionar</option></select>
-                        </div>
-                        <div>
-                            <label for="pj-color" class="block text-xs font-medium text-slate-600 mb-1">Color (si hace falta)</label>
-                            <input id="pj-color" type="text" maxlength="40" placeholder="Azul celeste" class="w-full border rounded-md p-2">
+                        <div class="lg:col-span-6 border border-slate-200 rounded-lg p-4 bg-slate-50">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700">Filamentos de esta placa</label>
+                                    <p class="text-xs text-slate-500">Añade una línea por color/material. Pon los gramos de cada uno según OrcaSlicer.</p>
+                                </div>
+                                <button type="button" id="btn-add-filament-row" class="text-sm text-indigo-700 hover:text-indigo-900 font-medium"><i class="fa-solid fa-plus mr-1"></i>Añadir filamento</button>
+                            </div>
+                            <div id="pj-material-rows" class="space-y-2"></div>
+                            <div class="flex justify-end mt-3 text-sm text-slate-600">Total estimado de la placa: <strong id="pj-grams-total" class="ml-2 text-indigo-700">0,0 g</strong></div>
                         </div>
                         <div>
                             <label for="pj-units" class="block text-xs font-medium text-slate-600 mb-1">Unidades en placa</label>
                             <input id="pj-units" type="number" min="1" step="1" value="1" class="w-full border rounded-md p-2">
-                        </div>
-                        <div>
-                            <label for="pj-grams" class="block text-xs font-medium text-slate-600 mb-1">Gramos estimados *</label>
-                            <div class="relative"><input required id="pj-grams" type="number" min="0.1" step="0.1" placeholder="120" class="w-full border rounded-md p-2 pr-8"><span class="absolute right-3 top-2.5 text-xs text-slate-400">g</span></div>
                         </div>
                         <div class="lg:col-span-2">
                             <label class="block text-xs font-medium text-slate-600 mb-1">Tiempo estimado de OrcaSlicer *</label>
@@ -394,7 +393,7 @@
                             <input id="pj-notes" type="text" maxlength="300" placeholder="Perfil, soportes, colores por cambio, observaciones…" class="w-full border rounded-md p-2">
                         </div>
                         <div class="lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                            <p class="text-xs text-slate-500">El material se registra, pero todavía no se descuenta de la bobina.</p>
+                            <p class="text-xs text-slate-500">Se guarda el desglose por color. No se descuenta todavía de las bobinas.</p>
                             <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-5 rounded-md transition-colors"><i class="fa-solid fa-floppy-disk mr-2"></i>Guardar placa en cola</button>
                         </div>
                     </form>
@@ -677,6 +676,7 @@
                     materials.map(m => `<option value="${m.id}">${m.name} (${m.color})</option>`).join('');
                 if (current) select.value = current;
             });
+            updateProductionMaterialOptions();
 
             const searchTerm = (document.getElementById('search-inventory')?.value || '').toLowerCase();
             const filteredMaterials = materials.filter(m =>
@@ -1607,14 +1607,82 @@
             'Imprimiendo':'bg-blue-100 text-blue-800',
             'Terminada':'bg-emerald-100 text-emerald-800',
             'Parcial':'bg-orange-100 text-orange-800',
-            'Fallida':'bg-red-100 text-red-800'
+            'Fallida':'bg-red-100 text-red-700'
         }[status] || 'bg-slate-100 text-slate-700');
+
+        function filamentRowHtml(item = {}) {
+            const materialId = item.materialId || '';
+            return `<div class="pj-filament-row grid grid-cols-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_110px_32px] gap-2 items-center bg-white rounded-md border border-slate-200 p-2">
+                <select class="pj-filament-material border rounded-md p-2 bg-white text-sm"><option value="">Sin bobina asociada</option></select>
+                <input class="pj-filament-color border rounded-md p-2 text-sm" type="text" maxlength="40" value="${safeText(item.color || '')}" placeholder="Color / material libre">
+                <div class="relative"><input class="pj-filament-grams w-full border rounded-md p-2 pr-7 text-sm" type="number" min="0.1" step="0.1" value="${item.estimatedGrams ?? ''}" placeholder="gramos" aria-label="Gramos estimados de este filamento"><span class="absolute right-2 top-2.5 text-xs text-slate-400">g</span></div>
+                <button type="button" class="pj-remove-filament text-slate-400 hover:text-red-600 p-2" title="Quitar filamento" aria-label="Quitar filamento"><i class="fa-solid fa-xmark"></i></button>
+            </div>`;
+        }
+
+        function updateProductionMaterialOptions() {
+            document.querySelectorAll('.pj-filament-material').forEach(select => {
+                const current = select.value;
+                select.innerHTML = '<option value="">Sin bobina asociada</option>' + materials.map(m => `<option value="${safeText(m.id)}">${safeText(m.name)} · ${safeText(m.color)}</option>`).join('');
+                if (current) select.value = current;
+            });
+        }
+
+        function addFilamentRow(item = {}) {
+            const host = document.getElementById('pj-material-rows');
+            if (!host) return;
+            host.insertAdjacentHTML('beforeend', filamentRowHtml(item));
+            updateProductionMaterialOptions();
+            updateEstimatedGramsTotal();
+        }
+
+        function updateEstimatedGramsTotal() {
+            const total = [...document.querySelectorAll('.pj-filament-grams')].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+            const target = document.getElementById('pj-grams-total');
+            if (target) target.textContent = `${total.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} g`;
+        }
+
+        function readEstimatedFilaments() {
+            const rows = [...document.querySelectorAll('#pj-material-rows .pj-filament-row')];
+            const entries = rows.map(row => {
+                const materialId = row.querySelector('.pj-filament-material').value || null;
+                const material = materials.find(m => m.id === materialId);
+                const color = row.querySelector('.pj-filament-color').value.trim() || material?.color || '';
+                const grams = Number(row.querySelector('.pj-filament-grams').value);
+                return { materialId, materialName: material?.name || '', color, estimatedGrams: grams };
+            });
+            if (!entries.length || entries.some(entry => !Number.isFinite(entry.estimatedGrams) || entry.estimatedGrams <= 0)) return null;
+            return entries;
+        }
+
+        document.getElementById('btn-add-filament-row')?.addEventListener('click', () => addFilamentRow());
+        document.getElementById('pj-material-rows')?.addEventListener('input', updateEstimatedGramsTotal);
+        document.getElementById('pj-material-rows')?.addEventListener('change', (event) => {
+            const select = event.target.closest('.pj-filament-material');
+            if (!select) return;
+            const selected = materials.find(m => m.id === select.value);
+            const colorInput = select.closest('.pj-filament-row')?.querySelector('.pj-filament-color');
+            if (selected && colorInput && !colorInput.value.trim()) colorInput.value = selected.color || '';
+        });
+        document.getElementById('pj-material-rows')?.addEventListener('click', (event) => {
+            const button = event.target.closest('.pj-remove-filament');
+            if (!button) return;
+            const rows = document.querySelectorAll('#pj-material-rows .pj-filament-row');
+            if (rows.length === 1) {
+                button.closest('.pj-filament-row').querySelectorAll('input').forEach(input => input.value = '');
+                button.closest('.pj-filament-row').querySelector('select').value = '';
+            } else {
+                button.closest('.pj-filament-row').remove();
+            }
+            updateEstimatedGramsTotal();
+        });
+        addFilamentRow();
 
         function updateProductionUI() {
             const active = printJobs.filter(j => ['En cola', 'Imprimiendo'].includes(j.status));
             const queuedMinutes = active.reduce((sum, j) => sum + Number(j.estimatedMinutes || 0), 0);
-            const actualMinutes = printJobs.filter(j => ['Terminada', 'Parcial', 'Fallida'].includes(j.status)).reduce((sum, j) => sum + Number(j.actualMinutes || 0), 0);
-            const actualGrams = printJobs.filter(j => ['Terminada', 'Parcial', 'Fallida'].includes(j.status)).reduce((sum, j) => sum + Number(j.actualGrams || 0), 0);
+            const actualMinutes = printJobs.filter(j => ['Terminada', 'Parcial'].includes(j.status)).reduce((sum, j) => sum + Number(j.actualMinutes || 0), 0);
+            const actualGrams = printJobs.filter(j => ['Terminada', 'Parcial'].includes(j.status)).reduce((sum, j) => sum + Number(j.actualGrams || 0), 0);
             document.getElementById('production-kpis').innerHTML = `
                 <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="text-xs text-slate-500">En cola / imprimiendo</p><p class="text-2xl font-bold text-indigo-700">${active.length}</p></div>
                 <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="text-xs text-slate-500">Tiempo pendiente estimado</p><p class="text-2xl font-bold text-slate-800">${(queuedMinutes / 60).toFixed(1)} h</p></div>
@@ -1632,8 +1700,15 @@
                 return;
             }
             list.innerHTML = visible.map(j => {
-                const material = materials.find(m => m.id === j.materialId);
-                const materialText = material ? `${material.name} · ${material.color}` : [j.materialName, j.color].filter(Boolean).join(' · ');
+                const legacyMaterial = materials.find(m => m.id === j.materialId);
+                const filamentEntries = Array.isArray(j.materialsUsed) && j.materialsUsed.length
+                    ? j.materialsUsed
+                    : (j.materialId || j.materialName || j.color ? [{ materialId: j.materialId, materialName: j.materialName, color: j.color, estimatedGrams: j.estimatedGrams }] : []);
+                const materialText = filamentEntries.map(f => {
+                    const material = materials.find(m => m.id === f.materialId);
+                    const label = [material?.name || f.materialName, f.color || material?.color].filter(Boolean).join(' · ') || 'Filamento sin asociar';
+                    return `${label} (${Number(f.estimatedGrams || 0).toFixed(1)} g)`;
+                }).join(' / ');
                 const dateText = j.createdAt ? new Date(j.createdAt).toLocaleDateString('es-ES') : '—';
                 const actuals = j.actualMinutes != null || j.actualGrams != null;
                 return `
@@ -1668,23 +1743,25 @@
             e.preventDefault();
             if (!CURRENT_USER_ID) return;
             const estimatedMinutes = readDuration('pj-hours', 'pj-minutes');
-            const grams = Number(document.getElementById('pj-grams').value);
+            const materialsUsed = readEstimatedFilaments();
+            const grams = materialsUsed ? materialsUsed.reduce((sum, item) => sum + item.estimatedGrams, 0) : 0;
             if (!Number.isFinite(estimatedMinutes) || estimatedMinutes <= 0) {
                 showToast('Introduce un tiempo estimado válido de OrcaSlicer.', 'error'); return;
             }
-            if (!Number.isFinite(grams) || grams <= 0) {
-                showToast('Introduce los gramos estimados de la placa.', 'error'); return;
+            if (!materialsUsed || !Number.isFinite(grams) || grams <= 0) {
+                showToast('Introduce los gramos de cada filamento de la placa.', 'error'); return;
             }
-            const materialId = document.getElementById('pj-material').value || null;
-            const material = materials.find(m => m.id === materialId);
+            const firstMaterial = materialsUsed[0];
             try {
                 await addDoc(printJobsRef(), {
                     name: document.getElementById('pj-name').value.trim(),
                     product: document.getElementById('pj-product').value.trim(),
                     printer: document.getElementById('pj-printer').value.trim(),
-                    materialId,
-                    materialName: material?.name || '',
-                    color: document.getElementById('pj-color').value.trim() || material?.color || '',
+                    materialsUsed,
+                    // Campos de compatibilidad para registros antiguos y resúmenes actuales.
+                    materialId: firstMaterial.materialId,
+                    materialName: firstMaterial.materialName,
+                    color: firstMaterial.color,
                     units: Math.max(1, Number(document.getElementById('pj-units').value || 1)),
                     estimatedGrams: grams,
                     estimatedMinutes,
@@ -1704,6 +1781,8 @@
                 document.getElementById('pj-units').value = '1';
                 document.getElementById('pj-hours').value = '0';
                 document.getElementById('pj-minutes').value = '0';
+                document.getElementById('pj-material-rows').innerHTML = '';
+                addFilamentRow();
                 showToast('Placa añadida a la cola de producción');
             } catch (err) {
                 console.error(err);
