@@ -165,7 +165,7 @@
 
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                     <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                        <i class="fa-solid fa-chart-column text-slate-500"></i> Ingresos y gastos registrados (últimos 6 meses)
+                        <i class="fa-solid fa-chart-column text-slate-500"></i> Cobros y gastos registrados (últimos 6 meses)
                     </h3>
                     <p class="text-xs text-slate-500 mb-4">Los cobros de pedidos se asignan a la fecha del pedido; las compras de bobinas no aparecen por mes porque las fichas actuales no guardan su fecha de compra.</p>
                     <div id="dashboard-monthly" class="space-y-3"></div>
@@ -1268,7 +1268,9 @@
                     if (available < grams) throw new Error('No hay suficiente filamento en la bobina.');
 
                     transaction.update(materialRef, { currentWeight: available - grams });
-                    transaction.update(productRef, { stock: Number(liveProduct.stock || 0) + 1 });
+                    const existingStock = Number(liveProduct.stock || 0);
+                    if (!Number.isInteger(existingStock) || existingStock < 0) throw new Error('El stock actual del producto no es válido.');
+                    transaction.update(productRef, { stock: existingStock + 1 });
                 });
                 showToast('Fabricado: +1 ' + product.name);
             } catch (err) {
@@ -1297,7 +1299,7 @@
                     if (!productSnap.exists()) throw new Error('Producto no encontrado.');
                     const liveProduct = productSnap.data();
                     const stock = Number(liveProduct.stock || 0);
-                    if (stock < 1) throw new Error('No hay stock para vender.');
+                    if (!Number.isInteger(stock) || stock < 1) throw new Error('No hay stock válido para vender.');
 
                     transaction.update(productRef, { stock: stock - 1 });
                     transaction.set(saleRef, {
@@ -1411,8 +1413,13 @@
 
             const materialRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', matId);
             const saleRef = doc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'sales'));
+            const projectName = document.getElementById('sale-name').value.trim();
+            if (!projectName) {
+                showToast('Introduce el nombre del proyecto o cliente.', 'error');
+                return;
+            }
             const saleData = {
-                projectName: document.getElementById('sale-name').value,
+                projectName,
                 materialId: matId,
                 gramsUsed: grams,
                 hours,
@@ -1444,11 +1451,17 @@
 
         document.getElementById('form-expense')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+            const description = document.getElementById('exp-desc').value.trim();
+            const cost = Number(document.getElementById('exp-cost').value);
+            if (!description || !Number.isFinite(cost) || cost < 0) {
+                showToast('El gasto necesita una descripción y un importe no negativo.', 'error');
+                return;
+            }
             try {
                 await addDoc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'expenses'), {
                     type: document.getElementById('exp-type').value,
-                    description: document.getElementById('exp-desc').value,
-                    cost: Number(document.getElementById('exp-cost').value),
+                    description,
+                    cost,
                     paymentMethod: document.getElementById('exp-payment').value,
                     date: new Date().toISOString().split('T')[0]
                 });
@@ -1473,7 +1486,7 @@
             document.getElementById('dashboard-cards').innerHTML = `
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex items-center space-x-4">
                     <div class="p-3 bg-green-100 text-green-600 rounded-full"><i class="fa-solid fa-sack-dollar text-xl"></i></div>
-                    <div><p class="text-xs font-medium text-slate-500 uppercase">Ingresos Totales</p><p class="text-xl font-bold">${rev.toFixed(2)} €</p></div>
+                    <div><p class="text-xs font-medium text-slate-500 uppercase">Cobros registrados</p><p class="text-xl font-bold">${rev.toFixed(2)} €</p></div>
                 </div>
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex items-center space-x-4">
                     <div class="p-3 bg-purple-100 text-purple-600 rounded-full"><i class="fa-solid fa-boxes-stacked text-xl"></i></div>
@@ -1490,7 +1503,11 @@
             `;
 
             document.getElementById('dashboard-stock').innerHTML = materials.map(m => {
-                const p = (m.currentWeight / m.totalWeight) * 100;
+                const totalWeight = Number(m.totalWeight);
+                const currentWeight = Number(m.currentWeight || 0);
+                const p = Number.isFinite(totalWeight) && totalWeight > 0 && Number.isFinite(currentWeight)
+                    ? Math.min(100, Math.max(0, currentWeight / totalWeight * 100))
+                    : 0;
                 return `
                 <div class="space-y-2">
                     <div class="flex justify-between text-sm"><span class="font-medium">${safeText(m.name)} (${safeText(m.color)})</span><span class="${p < 20 ? 'text-red-500 font-bold' : 'text-slate-500'}">${safeText(m.currentWeight)}g</span></div>
@@ -2237,6 +2254,10 @@
             }
         }
 
+        priceCalcForm?.addEventListener('submit', (event) => {
+            event.preventDefault();
+            calculatePrice();
+        });
         priceCalcForm?.addEventListener('input', calculatePrice);
         priceCalcForm?.addEventListener('change', calculatePrice);
         document.getElementById('pc-copy')?.addEventListener('click', copyPriceQuote);
