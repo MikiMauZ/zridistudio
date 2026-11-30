@@ -188,11 +188,11 @@
                             <option value="PLA">PLA</option><option value="PETG">PETG</option><option value="ABS">ABS</option><option value="TPU">TPU</option>
                         </select>
                         <div class="flex relative">
-                            <input required type="number" id="mat-weight" placeholder="Peso" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" id="mat-weight" min="1" step="1" placeholder="Peso" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">g</span>
                         </div>
                         <div class="flex relative">
-                            <input required type="number" step="0.01" id="mat-cost" placeholder="Coste" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" step="0.01" id="mat-cost" min="0" step="0.01" placeholder="Coste" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
                         </div>
                         <button type="submit" class="lg:col-span-6 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-md transition-colors">
@@ -227,15 +227,15 @@
                             <option value="">Cargando filamentos...</option>
                         </select>
                         <div class="flex relative">
-                            <input required type="number" id="prod-weight" placeholder="Peso pieza" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" id="prod-weight" min="0.1" step="0.1" placeholder="Peso pieza" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">g</span>
                         </div>
                         <div class="flex relative">
-                            <input required type="number" step="0.5" id="prod-hours" placeholder="Horas" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" step="0.5" id="prod-hours" min="0" placeholder="Horas" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">hrs</span>
                         </div>
                         <div class="flex relative">
-                            <input required type="number" step="0.01" id="prod-price" placeholder="PVP" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" step="0.01" id="prod-price" min="0" placeholder="PVP" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
                         </div>
                         <button type="submit" class="lg:col-span-6 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-md transition-colors">
@@ -261,19 +261,19 @@
                         <input required type="text" id="sale-name" placeholder="Proyecto o Cliente" class="lg:col-span-2 border rounded-md p-2">
                         <select required id="sale-material" class="border rounded-md p-2 bg-white material-select lg:col-span-1"></select>
                         <div class="flex relative">
-                            <input required type="number" id="sale-weight" placeholder="Material usado" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" id="sale-weight" min="0.1" step="0.1" placeholder="Material usado" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">g</span>
                         </div>
                         <div class="flex relative">
-                            <input required type="number" step="0.5" id="sale-hours" placeholder="Horas" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" step="0.5" id="sale-hours" min="0" step="0.5" placeholder="Horas" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">h</span>
                         </div>
                         <div class="flex relative">
-                            <input required type="number" step="0.01" id="sale-price" placeholder="Cobrado" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" step="0.01" id="sale-price" min="0" step="0.01" placeholder="Cobrado" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
                         </div>
                         <div class="flex relative">
-                            <input type="number" step="0.01" id="sale-tip" placeholder="Propina (opcional)" class="border rounded-md p-2 w-full pr-8">
+                            <input type="number" step="0.01" id="sale-tip" min="0" placeholder="Propina (opcional)" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
                         </div>
                         <select id="sale-payment" class="border rounded-md p-2 bg-white lg:col-span-2">
@@ -323,11 +323,11 @@
                         <input required type="text" id="order-client" placeholder="Cliente / Proyecto" class="lg:col-span-2 border rounded-md p-2">
                         <input type="text" id="order-desc" placeholder="Detalles (color, tamaño...)" class="lg:col-span-3 border rounded-md p-2">
                         <div class="flex relative">
-                            <input required type="number" step="0.01" id="order-price" placeholder="Precio Total" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" step="0.01" id="order-price" min="0" placeholder="Precio Total" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
                         </div>
                         <div class="flex relative">
-                            <input required type="number" step="0.01" id="order-paid" placeholder="Cobrado (Anticipo)" value="0" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" step="0.01" id="order-paid" min="0" placeholder="Cobrado (Anticipo)" value="0" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
                         </div>
                         <select id="order-payment" class="border rounded-md p-2 bg-white">
@@ -548,7 +548,7 @@
                         </select>
                         <input required type="text" id="exp-desc" placeholder="Descripción (ej. Cama PEI)" class="lg:col-span-2 border rounded-md p-2">
                         <div class="flex relative lg:col-span-1">
-                            <input required type="number" step="0.01" id="exp-cost" placeholder="Coste" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" step="0.01" id="exp-cost" min="0" placeholder="Coste" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
                         </div>
                         <select id="exp-payment" class="border rounded-md p-2 bg-white lg:col-span-1">
@@ -841,15 +841,15 @@
                     </select>
                     <div>
                         <label class="text-xs text-slate-500">Stock actual (g)</label>
-                        <input id="em-current" type="number" value="${safeText(m.currentWeight)}" class="w-full border rounded-md p-2">
+                        <input id="em-current" type="number" min="0" value="${safeText(m.currentWeight)}" class="w-full border rounded-md p-2">
                     </div>
                     <div>
                         <label class="text-xs text-slate-500">Peso total de la bobina (g)</label>
-                        <input id="em-total" type="number" value="${safeText(m.totalWeight)}" class="w-full border rounded-md p-2">
+                        <input id="em-total" type="number" min="1" value="${safeText(m.totalWeight)}" class="w-full border rounded-md p-2">
                     </div>
                     <div>
                         <label class="text-xs text-slate-500">Coste de la bobina (€)</label>
-                        <input id="em-cost" type="number" step="0.01" value="${safeText(m.cost)}" class="w-full border rounded-md p-2">
+                        <input id="em-cost" type="number" min="0" step="0.01" value="${safeText(m.cost)}" class="w-full border rounded-md p-2">
                     </div>
                 </div>
                 <div class="flex gap-2 mt-5">
@@ -861,13 +861,19 @@
 
         window.saveMaterial = async function(id) {
             try {
+                const name = document.getElementById('em-name').value.trim();
+                const color = document.getElementById('em-color').value.trim();
+                const currentWeight = Number(document.getElementById('em-current').value);
+                const totalWeight = Number(document.getElementById('em-total').value);
+                const cost = Number(document.getElementById('em-cost').value);
+                if (!name || !color || ![currentWeight, totalWeight, cost].every(Number.isFinite) || currentWeight < 0 || totalWeight <= 0 || currentWeight > totalWeight || cost < 0) {
+                    showToast('Revisa la bobina: stock entre 0 y el peso total, peso total positivo y coste no negativo.', 'error');
+                    return;
+                }
                 await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', id), {
-                    name: document.getElementById('em-name').value,
-                    color: document.getElementById('em-color').value,
+                    name, color,
                     type: document.getElementById('em-type').value,
-                    currentWeight: Number(document.getElementById('em-current').value),
-                    totalWeight: Number(document.getElementById('em-total').value),
-                    cost: Number(document.getElementById('em-cost').value)
+                    currentWeight, totalWeight, cost
                 });
                 window.closeModal();
                 showToast('Bobina actualizada');
@@ -904,7 +910,7 @@
                         ${['Máquina','Repuesto','Otros'].map(t => `<option value="${t}" ${e.type === t ? 'selected' : ''}>${t === 'Máquina' ? 'Impresora 3D' : t}</option>`).join('')}
                     </select>
                     <input id="ee-desc" value="${safeText(e.description)}" placeholder="Descripción" class="w-full border rounded-md p-2">
-                    <input id="ee-cost" type="number" step="0.01" value="${safeText(e.cost)}" placeholder="Coste" class="w-full border rounded-md p-2">
+                    <input id="ee-cost" type="number" min="0" step="0.01" value="${safeText(e.cost)}" placeholder="Coste" class="w-full border rounded-md p-2">
                     <select id="ee-payment" class="w-full border rounded-md p-2 bg-white">
                         ${['Efectivo','Tarjeta'].map(p => `<option value="${p}" ${(e.paymentMethod || 'Efectivo') === p ? 'selected' : ''}>${p}</option>`).join('')}
                     </select>
@@ -919,10 +925,16 @@
 
         window.saveExpense = async function(id) {
             try {
+                const description = document.getElementById('ee-desc').value.trim();
+                const cost = Number(document.getElementById('ee-cost').value);
+                if (!description || !Number.isFinite(cost) || cost < 0) {
+                    showToast('El gasto necesita una descripción y un importe no negativo.', 'error');
+                    return;
+                }
                 await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'expenses', id), {
                     type: document.getElementById('ee-type').value,
-                    description: document.getElementById('ee-desc').value,
-                    cost: Number(document.getElementById('ee-cost').value),
+                    description,
+                    cost,
                     paymentMethod: document.getElementById('ee-payment').value,
                     date: document.getElementById('ee-date').value
                 });
@@ -1125,12 +1137,12 @@
                 <div class="space-y-3">
                     <input id="ep-name" value="${safeText(p.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
                     <select id="ep-material" class="w-full border rounded-md p-2 bg-white">${options}</select>
-                    <input id="ep-weight" type="number" value="${safeText(p.weight)}" placeholder="Peso pieza (g)" class="w-full border rounded-md p-2">
-                    <input id="ep-hours" type="number" step="0.5" value="${safeText(p.hours || 0)}" placeholder="Horas" class="w-full border rounded-md p-2">
-                    <input id="ep-price" type="number" step="0.01" value="${safeText(p.price)}" placeholder="PVP" class="w-full border rounded-md p-2">
+                    <input id="ep-weight" type="number" min="0.1" step="0.1" value="${safeText(p.weight)}" placeholder="Peso pieza (g)" class="w-full border rounded-md p-2">
+                    <input id="ep-hours" type="number" min="0" step="0.5" value="${safeText(p.hours || 0)}" placeholder="Horas" class="w-full border rounded-md p-2">
+                    <input id="ep-price" type="number" min="0" step="0.01" value="${safeText(p.price)}" placeholder="PVP" class="w-full border rounded-md p-2">
                     <div>
                         <label class="text-xs text-slate-500">Stock actual (unidades)</label>
-                        <input id="ep-stock" type="number" value="${safeText(p.stock || 0)}" class="w-full border rounded-md p-2">
+                        <input id="ep-stock" type="number" min="0" step="1" value="${safeText(p.stock || 0)}" class="w-full border rounded-md p-2">
                     </div>
                 </div>
                 <div class="flex gap-2 mt-5">
@@ -1142,13 +1154,18 @@
 
         window.saveProduct = async function(id) {
             try {
+                const name = document.getElementById('ep-name').value.trim();
+                const materialId = document.getElementById('ep-material').value;
+                const weight = Number(document.getElementById('ep-weight').value);
+                const hours = Number(document.getElementById('ep-hours').value || 0);
+                const price = Number(document.getElementById('ep-price').value);
+                const stock = Number(document.getElementById('ep-stock').value || 0);
+                if (!name || !materials.some(item => item.id === materialId) || ![weight, hours, price, stock].every(Number.isFinite) || weight <= 0 || hours < 0 || price < 0 || !Number.isInteger(stock) || stock < 0) {
+                    showToast('Revisa el producto: bobina existente, peso positivo y stock entero no negativo.', 'error');
+                    return;
+                }
                 await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', id), {
-                    name: document.getElementById('ep-name').value,
-                    materialId: document.getElementById('ep-material').value,
-                    weight: Number(document.getElementById('ep-weight').value),
-                    hours: Number(document.getElementById('ep-hours').value || 0),
-                    price: Number(document.getElementById('ep-price').value),
-                    stock: Number(document.getElementById('ep-stock').value || 0)
+                    name, materialId, weight, hours, price, stock
                 });
                 window.closeModal();
                 showToast('Producto actualizado');
@@ -1308,25 +1325,42 @@
 
 
         window.adjustStock = async (prodId, change) => {
-            const p = products.find(x => x.id === prodId);
-            if (!p) return;
-            const newStock = Number(p.stock || 0) + change;
-            if (newStock < 0) return showToast('El stock no puede ser negativo', 'error');
-
-            await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId), { stock: newStock });
-            showToast(`Stock ajustado manualmente`);
+            const step = Number(change);
+            if (!Number.isInteger(step) || step === 0) return;
+            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId);
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const snapshot = await transaction.get(productRef);
+                    if (!snapshot.exists()) throw new Error('Producto no encontrado.');
+                    const stock = Number(snapshot.data().stock || 0);
+                    const newStock = stock + step;
+                    if (newStock < 0) throw new Error('El stock no puede ser negativo.');
+                    transaction.update(productRef, { stock: newStock });
+                });
+                showToast('Stock ajustado manualmente');
+            } catch (err) {
+                console.error(err);
+                showToast('No se pudo ajustar el stock: ' + err.message, 'error');
+            }
         };
 
         // ---------- FORMULARIOS ----------
         document.getElementById('form-material')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+            const name = document.getElementById('mat-name').value.trim();
+            const color = document.getElementById('mat-color').value.trim();
+            const totalWeight = Number(document.getElementById('mat-weight').value);
+            const cost = Number(document.getElementById('mat-cost').value);
+            if (!name || !color || !Number.isFinite(totalWeight) || totalWeight <= 0 || !Number.isFinite(cost) || cost < 0) {
+                showToast('Introduce nombre, color, peso positivo y coste no negativo para la bobina.', 'error');
+                return;
+            }
             const data = {
-                name: document.getElementById('mat-name').value,
-                color: document.getElementById('mat-color').value,
+                name, color,
                 type: document.getElementById('mat-type').value,
-                totalWeight: Number(document.getElementById('mat-weight').value),
-                currentWeight: Number(document.getElementById('mat-weight').value),
-                cost: Number(document.getElementById('mat-cost').value)
+                totalWeight,
+                currentWeight: totalWeight,
+                cost
             };
             try {
                 await addDoc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials'), data);
@@ -1340,14 +1374,18 @@
 
         document.getElementById('form-product')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+            const name = document.getElementById('prod-name').value.trim();
+            const materialId = document.getElementById('prod-material').value;
+            const weight = Number(document.getElementById('prod-weight').value);
+            const hours = Number(document.getElementById('prod-hours').value || 0);
+            const price = Number(document.getElementById('prod-price').value);
+            if (!name || !materials.some(item => item.id === materialId) || ![weight, hours, price].every(Number.isFinite) || weight <= 0 || hours < 0 || price < 0) {
+                showToast('Revisa el producto: nombre, bobina existente, peso positivo, horas y precio no negativos.', 'error');
+                return;
+            }
             try {
                 await addDoc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products'), {
-                    name: document.getElementById('prod-name').value,
-                    materialId: document.getElementById('prod-material').value,
-                    weight: Number(document.getElementById('prod-weight').value),
-                    hours: Number(document.getElementById('prod-hours').value || 0),
-                    price: Number(document.getElementById('prod-price').value),
-                    stock: 0
+                    name, materialId, weight, hours, price, stock: 0
                 });
                 e.target.reset();
                 showToast('Producto añadido al catálogo');
@@ -1545,12 +1583,17 @@
 
         document.getElementById('form-order')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+            const clientName = document.getElementById('order-client').value.trim();
+            const description = document.getElementById('order-desc').value.trim();
+            const price = Number(document.getElementById('order-price').value);
+            const amountPaid = Number(document.getElementById('order-paid').value || 0);
+            if (!clientName || ![price, amountPaid].every(Number.isFinite) || price < 0 || amountPaid < 0 || amountPaid > price) {
+                showToast('Revisa el pedido: cliente obligatorio y cobro entre 0 € y el total.', 'error');
+                return;
+            }
             try {
                 await addDoc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'orders'), {
-                    clientName: document.getElementById('order-client').value,
-                    description: document.getElementById('order-desc').value,
-                    price: Number(document.getElementById('order-price').value),
-                    amountPaid: Number(document.getElementById('order-paid').value || 0),
+                    clientName, description, price, amountPaid,
                     paymentMethod: document.getElementById('order-payment').value,
                     status: document.getElementById('order-status').value,
                     date: new Date().toISOString().split('T')[0]
@@ -1574,11 +1617,11 @@
                     <div class="flex gap-2">
                         <div class="flex-1">
                             <label class="text-xs text-slate-500">Precio Total (€)</label>
-                            <input id="eo-price" type="number" step="0.01" value="${safeText(o.price)}" class="w-full border rounded-md p-2">
+                            <input id="eo-price" type="number" min="0" step="0.01" value="${safeText(o.price)}" class="w-full border rounded-md p-2">
                         </div>
                         <div class="flex-1">
                             <label class="text-xs text-slate-500">Cobrado (€)</label>
-                            <input id="eo-paid" type="number" step="0.01" value="${safeText(o.amountPaid)}" class="w-full border rounded-md p-2">
+                            <input id="eo-paid" type="number" min="0" step="0.01" value="${safeText(o.amountPaid)}" class="w-full border rounded-md p-2">
                         </div>
                     </div>
                     <select id="eo-payment" class="w-full border rounded-md p-2 bg-white">
@@ -1599,11 +1642,16 @@
 
         window.saveOrder = async function(id) {
             try {
+                const clientName = document.getElementById('eo-client').value.trim();
+                const description = document.getElementById('eo-desc').value.trim();
+                const price = Number(document.getElementById('eo-price').value);
+                const amountPaid = Number(document.getElementById('eo-paid').value);
+                if (!clientName || ![price, amountPaid].every(Number.isFinite) || price < 0 || amountPaid < 0 || amountPaid > price) {
+                    showToast('Revisa el pedido: cliente obligatorio y cobro entre 0 € y el total.', 'error');
+                    return;
+                }
                 await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'orders', id), {
-                    clientName: document.getElementById('eo-client').value,
-                    description: document.getElementById('eo-desc').value,
-                    price: Number(document.getElementById('eo-price').value),
-                    amountPaid: Number(document.getElementById('eo-paid').value),
+                    clientName, description, price, amountPaid,
                     paymentMethod: document.getElementById('eo-payment').value,
                     status: document.getElementById('eo-status').value,
                     date: document.getElementById('eo-date').value
