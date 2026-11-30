@@ -637,11 +637,17 @@
 
         onAuthStateChanged(auth, (user) => {
             if (user) {
+                if (CURRENT_USER_ID === user.uid) return;
+                stopDataListeners();
+                CURRENT_USER_ID = null;
+                materials = []; sales = []; expenses = []; products = [];
+                cashSessions = []; orders = []; ideas = []; printJobs = [];
+                loadedCollections = new Set();
+
                 CURRENT_USER_ID = user.uid;
                 authView.classList.add('hidden');
                 appView.classList.add('hidden');
                 document.getElementById('sync-banner').classList.remove('hidden');
-                loadedCollections = new Set();
                 initDataListeners();
             } else {
                 stopDataListeners();
