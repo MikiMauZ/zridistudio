@@ -672,6 +672,12 @@
         };
 
         const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        const localDateISO = (date = new Date()) => {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
         const safeExternalUrl = (value) => {
             const raw = String(value ?? '').trim();
             if (!raw) return '';
@@ -1291,7 +1297,7 @@
 
             const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId);
             const saleRef = doc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'sales'));
-            const saleDate = new Date().toISOString().split('T')[0];
+            const saleDate = localDateISO();
 
             try {
                 await runTransaction(db, async (transaction) => {
@@ -1426,7 +1432,7 @@
                 price,
                 tip,
                 paymentMethod: document.getElementById('sale-payment').value,
-                date: new Date().toISOString().split('T')[0],
+                date: localDateISO(),
                 isFromStock: false
             };
 
@@ -1463,7 +1469,7 @@
                     description,
                     cost,
                     paymentMethod: document.getElementById('exp-payment').value,
-                    date: new Date().toISOString().split('T')[0]
+                    date: localDateISO()
                 });
                 e.target.reset();
                 showToast('Gasto registrado');
@@ -1613,7 +1619,7 @@
                     clientName, description, price, amountPaid,
                     paymentMethod: document.getElementById('order-payment').value,
                     status: document.getElementById('order-status').value,
-                    date: new Date().toISOString().split('T')[0]
+                    date: localDateISO()
                 });
                 e.target.reset();
                 showToast('Pedido registrado');
@@ -2302,7 +2308,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `zri-d-studio-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.download = `zri-d-studio-backup-${localDateISO()}.json`;
             document.body.appendChild(a);
             a.click();
             a.remove();
