@@ -2311,6 +2311,7 @@
                 let note = '<div class="font-semibold mb-1"><i class="fa-solid fa-link mr-2"></i>Datos importados de Producción: ' + safeText(currentPriceSource.name) + '</div>';
                 note += '<p>' + safeText(currentPriceSource.printer) + ' · ' + units + ' unidades · ' + totalGrams.toFixed(1) + ' g (' + gramLabel + ') · ' + durationText(totalMinutes) + ' (' + timeLabel + ')</p>';
                 note += '<p class="mt-1">Material ponderado: ' + effectiveKgPrice.toFixed(2) + ' €/kg. El cálculo reparte el tiempo y el material de la placa entre las unidades.</p>';
+                note += '<p class="mt-1">El coste mostrado es una media por unidad: supone que las piezas de la placa son iguales o muy parecidas. Si mezclas modelos distintos, no representa el coste individual de cada modelo.</p>';
                 if (actualsUsed.grams && weightedReferenceGrams > 0) {
                     note += '<p class="mt-1">El consumo real total se distribuye entre colores según la proporción estimada de OrcaSlicer, porque todavía no se registra el consumo real independiente de cada color. El desperdicio adicional se pone a 0 para no duplicar material ya medido.</p>';
                 } else {
