@@ -2172,6 +2172,8 @@
             setInput('setup', setupMinutes);
             setInput('handling', 0);
             setInput('finish', finishMinutesTotal / units);
+            // Si el consumo real ya se ha anotado, no se añade el desperdicio estimado otra vez.
+            if (actualsUsed.grams) setInput('waste', 0);
 
             currentPriceSource = {
                 id: job.id,
@@ -2192,6 +2194,11 @@
                 let note = '<div class="font-semibold mb-1"><i class="fa-solid fa-link mr-2"></i>Datos importados de Producción: ' + safeText(currentPriceSource.name) + '</div>';
                 note += '<p>' + safeText(currentPriceSource.printer) + ' · ' + units + ' unidades · ' + totalGrams.toFixed(1) + ' g (' + gramLabel + ') · ' + durationText(totalMinutes) + ' (' + timeLabel + ')</p>';
                 note += '<p class="mt-1">Material ponderado: ' + effectiveKgPrice.toFixed(2) + ' €/kg. El cálculo reparte el tiempo y el material de la placa entre las unidades.</p>';
+                if (actualsUsed.grams && weightedReferenceGrams > 0) {
+                    note += '<p class="mt-1">El consumo real total se distribuye entre colores según la proporción estimada de OrcaSlicer, porque todavía no se registra el consumo real independiente de cada color. El desperdicio adicional se pone a 0 para no duplicar material ya medido.</p>';
+                } else {
+                    note += '<p class="mt-1">Se usa el consumo estimado de OrcaSlicer y se mantiene el porcentaje de desperdicio configurado en la calculadora.</p>';
+                }
                 if (materialBreakdown.length) {
                     note += '<p class="mt-2 text-xs">' + materialBreakdown.map(safeText).join(' · ') + '</p>';
                 }
