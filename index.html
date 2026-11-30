@@ -671,11 +671,28 @@
             tab.classList.add('active');
         };
 
+        const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        const safeExternalUrl = (value) => {
+            const raw = String(value ?? '').trim();
+            if (!raw) return '';
+            try {
+                const candidate = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
+                const parsed = new URL(candidate);
+                return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+            } catch {
+                return '';
+            }
+        };
+
         function showToast(message, type = 'success') {
             const container = document.getElementById('notification-container');
             const toast = document.createElement('div');
             toast.className = `toast ${type}`;
-            toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-check-circle' : 'fa-circle-exclamation'}"></i> <span>${message}</span>`;
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid ' + (type === 'success' ? 'fa-check-circle' : 'fa-circle-exclamation');
+            const text = document.createElement('span');
+            text.textContent = String(message ?? '');
+            toast.append(icon, text);
             container.appendChild(toast);
 
             setTimeout(() => toast.classList.add('show'), 10);
@@ -784,7 +801,7 @@
             selects.forEach(select => {
                 const current = select.value;
                 select.innerHTML = '<option value="" disabled selected>Selecciona Filamento...</option>' +
-                    materials.map(m => `<option value="${m.id}">${m.name} (${m.color})</option>`).join('');
+                    materials.map(m => `<option value="${safeText(m.id)}">${safeText(m.name)} (${safeText(m.color)})</option>`).join('');
                 if (current) select.value = current;
             });
             updateProductionMaterialOptions();
@@ -798,13 +815,13 @@
 
             document.getElementById('table-materials').innerHTML = filteredMaterials.map(m => `
                 <tr class="border-b hover:bg-slate-50">
-                    <td class="p-4 font-medium text-slate-800">${m.name}</td>
-                    <td class="p-4">${m.color} - ${m.type}</td>
+                    <td class="p-4 font-medium text-slate-800">${safeText(m.name)}</td>
+                    <td class="p-4">${safeText(m.color)} - ${safeText(m.type)}</td>
                     <td class="p-4"><span class="px-2 py-1 rounded-full text-xs font-semibold ${m.currentWeight < 200 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${m.currentWeight}g / ${m.totalWeight}g</span></td>
                     <td class="p-4">${Number(m.cost).toFixed(2)} €</td>
                     <td class="p-4 text-right space-x-3">
-                        <button onclick="window.editMaterial('${m.id}')" class="text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
-                        <button onclick="window.deleteDocItem('materials', '${m.id}')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-trash"></i></button>
+                        <button onclick="window.editMaterial('${safeText(m.id)}')" class="text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="window.deleteDocItem('materials', '${safeText(m.id)}')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
             `).join('') || `<tr><td colspan="5" class="p-8 text-center text-slate-500">No se encontraron bobinas que coincidan con la búsqueda.</td></tr>`;
@@ -817,8 +834,8 @@
             openModal(`
                 <h3 class="text-lg font-bold mb-4">Editar bobina</h3>
                 <div class="space-y-3">
-                    <input id="em-name" value="${m.name}" placeholder="Nombre" class="w-full border rounded-md p-2">
-                    <input id="em-color" value="${m.color}" placeholder="Color" class="w-full border rounded-md p-2">
+                    <input id="em-name" value="${safeText(m.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
+                    <input id="em-color" value="${safeText(m.color)}" placeholder="Color" class="w-full border rounded-md p-2">
                     <select id="em-type" class="w-full border rounded-md p-2 bg-white">
                         ${['PLA','PETG','ABS','TPU'].map(t => `<option value="${t}" ${m.type === t ? 'selected' : ''}>${t}</option>`).join('')}
                     </select>
@@ -864,10 +881,10 @@
         function updateExpensesUI() {
             document.getElementById('table-expenses').innerHTML = expenses.map(e => `
                 <tr class="border-b hover:bg-slate-50">
-                    <td class="p-4 text-slate-500">${e.date}</td>
-                    <td class="p-4"><span class="bg-slate-100 px-2 py-1 rounded text-xs">${e.type}</span></td>
-                    <td class="p-4 font-medium">${e.description}</td>
-                    <td class="p-4"><span class="text-xs text-slate-500">${e.paymentMethod || 'Efectivo'}</span></td>
+                    <td class="p-4 text-slate-500">${safeText(e.date)}</td>
+                    <td class="p-4"><span class="bg-slate-100 px-2 py-1 rounded text-xs">${safeText(e.type)}</span></td>
+                    <td class="p-4 font-medium">${safeText(e.description)}</td>
+                    <td class="p-4"><span class="text-xs text-slate-500">${safeText(e.paymentMethod || 'Efectivo')}</span></td>
                     <td class="p-4 font-semibold text-orange-600">-${Number(e.cost).toFixed(2)} €</td>
                     <td class="p-4 text-right space-x-3">
                         <button onclick="window.editExpense('${e.id}')" class="text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
@@ -886,12 +903,12 @@
                     <select id="ee-type" class="w-full border rounded-md p-2 bg-white">
                         ${['Máquina','Repuesto','Otros'].map(t => `<option value="${t}" ${e.type === t ? 'selected' : ''}>${t === 'Máquina' ? 'Impresora 3D' : t}</option>`).join('')}
                     </select>
-                    <input id="ee-desc" value="${e.description}" placeholder="Descripción" class="w-full border rounded-md p-2">
+                    <input id="ee-desc" value="${safeText(e.description)}" placeholder="Descripción" class="w-full border rounded-md p-2">
                     <input id="ee-cost" type="number" step="0.01" value="${e.cost}" placeholder="Coste" class="w-full border rounded-md p-2">
                     <select id="ee-payment" class="w-full border rounded-md p-2 bg-white">
                         ${['Efectivo','Tarjeta'].map(p => `<option value="${p}" ${(e.paymentMethod || 'Efectivo') === p ? 'selected' : ''}>${p}</option>`).join('')}
                     </select>
-                    <input id="ee-date" type="date" value="${e.date}" class="w-full border rounded-md p-2">
+                    <input id="ee-date" type="date" value="${safeText(e.date)}" class="w-full border rounded-md p-2">
                 </div>
                 <div class="flex gap-2 mt-5">
                     <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2 text-slate-600 hover:bg-slate-50">Cancelar</button>
@@ -937,14 +954,14 @@
                 const tipHtml = s.tip ? `<br><span class="text-xs text-yellow-600 font-bold">+${Number(s.tip).toFixed(2)}€ propina</span>` : '';
                 return `
                 <tr class="border-b hover:bg-slate-50">
-                    <td class="p-4 text-slate-500">${s.date}</td>
+                    <td class="p-4 text-slate-500">${safeText(s.date)}</td>
                     <td class="p-4 font-medium">
                         ${s.isFromStock ? '<span class="inline-block bg-blue-100 text-blue-700 text-[10px] px-1.5 py-0.5 rounded mr-2 uppercase tracking-wide">Stock</span>' : ''}
-                        ${s.projectName}
+                        ${safeText(s.projectName)}
                     </td>
-                    <td class="p-4">${s.gramsUsed}g <span class="text-xs text-slate-400 block">${m.name} ${m.color}</span></td>
+                    <td class="p-4">${s.gramsUsed}g <span class="text-xs text-slate-400 block">${safeText(m.name)} ${safeText(m.color)}</span></td>
                     <td class="p-4">${s.hours || 0} h</td>
-                    <td class="p-4"><span class="text-xs text-slate-500">${s.paymentMethod || 'Efectivo'}</span></td>
+                    <td class="p-4"><span class="text-xs text-slate-500">${safeText(s.paymentMethod || 'Efectivo')}</span></td>
                     <td class="p-4 font-semibold text-green-600">+${Number(s.price).toFixed(2)} € ${tipHtml}</td>
                     <td class="p-4 text-right space-x-3">
                         <button onclick="window.editSale('${s.id}')" class="text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
@@ -974,7 +991,7 @@
                 <h3 class="text-lg font-bold mb-4">Editar venta</h3>
                 <p class="text-xs text-slate-500 mb-3">${s.isFromStock ? 'Esta venta procede de stock fabricado: el filamento se descontó al fabricar. Corregir los gramos aquí no modifica la bobina.' : 'El material usado se puede ajustar; el stock de la bobina se corrige automáticamente. No se puede cambiar de bobina desde aquí.'}</p>
                 <div class="space-y-3">
-                    <input id="es-name" value="${s.projectName}" placeholder="Proyecto o Cliente" class="w-full border rounded-md p-2">
+                    <input id="es-name" value="${safeText(s.projectName)}" placeholder="Proyecto o Cliente" class="w-full border rounded-md p-2">
                     <div>
                         <label class="text-xs text-slate-500">Material usado (g)</label>
                         <input id="es-grams" type="number" value="${s.gramsUsed}" class="w-full border rounded-md p-2">
@@ -993,7 +1010,7 @@
                     <select id="es-payment" class="w-full border rounded-md p-2 bg-white">
                         ${['Efectivo','Tarjeta','Bizum'].map(p => `<option value="${p}" ${(s.paymentMethod || 'Efectivo') === p ? 'selected' : ''}>${p === 'Bizum' ? 'Bizum / Transferencia' : p}</option>`).join('')}
                     </select>
-                    <input id="es-date" type="date" value="${s.date}" class="w-full border rounded-md p-2">
+                    <input id="es-date" type="date" value="${safeText(s.date)}" class="w-full border rounded-md p-2">
                 </div>
                 <div class="flex gap-2 mt-5">
                     <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2 text-slate-600 hover:bg-slate-50">Cancelar</button>
@@ -1065,7 +1082,7 @@
                 return `
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col h-full">
                     <div class="flex justify-between items-start mb-2">
-                        <h4 class="font-bold text-slate-800 text-lg">${p.name}</h4>
+                        <h4 class="font-bold text-slate-800 text-lg">${safeText(p.name)}</h4>
                         <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-full px-1">
                             <button onclick="window.adjustStock('${p.id}', -1)" class="text-slate-400 hover:text-red-500 w-6 h-6 rounded-full hover:bg-slate-200 flex items-center justify-center transition-colors"><i class="fa-solid fa-minus text-xs"></i></button>
                             <span class="${currentStock > 0 ? 'text-blue-700' : 'text-slate-500'} text-xs font-bold px-1 min-w-[50px] text-center">St: ${currentStock}</span>
@@ -1073,7 +1090,7 @@
                         </div>
                     </div>
                     <div class="text-sm text-slate-500 mb-4 flex-grow">
-                        <p><i class="fa-solid fa-weight-hanging w-4"></i> ${p.weight}g (${m ? m.color : '?'})</p>
+                        <p><i class="fa-solid fa-weight-hanging w-4"></i> ${p.weight}g (${safeText(m ? m.color : '?')})</p>
                         <p><i class="fa-regular fa-clock w-4"></i> ${p.hours || 0}h de impresión</p>
                         <p><i class="fa-solid fa-coins w-4"></i> Filamento aproximado: <span class="text-red-500">${matCost.toFixed(2)}€</span></p>
                         <p><i class="fa-solid fa-tag w-4"></i> PVP: <span class="text-green-600 font-bold">${Number(p.price).toFixed(2)}€</span></p>
@@ -1102,11 +1119,11 @@
         window.editProduct = function(id) {
             const p = products.find(x => x.id === id);
             if (!p) return;
-            const options = materials.map(m => `<option value="${m.id}" ${m.id === p.materialId ? 'selected' : ''}>${m.name} (${m.color})</option>`).join('');
+            const options = materials.map(m => `<option value="${safeText(m.id)}" ${m.id === p.materialId ? 'selected' : ''}>${safeText(m.name)} (${safeText(m.color)})</option>`).join('');
             openModal(`
                 <h3 class="text-lg font-bold mb-4">Editar producto</h3>
                 <div class="space-y-3">
-                    <input id="ep-name" value="${p.name}" placeholder="Nombre" class="w-full border rounded-md p-2">
+                    <input id="ep-name" value="${safeText(p.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
                     <select id="ep-material" class="w-full border rounded-md p-2 bg-white">${options}</select>
                     <input id="ep-weight" type="number" value="${p.weight}" placeholder="Peso pieza (g)" class="w-full border rounded-md p-2">
                     <input id="ep-hours" type="number" step="0.5" value="${p.hours || 0}" placeholder="Horas" class="w-full border rounded-md p-2">
@@ -1145,7 +1162,7 @@
             const p = products.find(x => x.id === prodId);
             if (!p || Number(p.stock) < 1) return;
             openModal(`
-                <h3 class="text-lg font-bold mb-1">Vender ${p.name}</h3>
+                <h3 class="text-lg font-bold mb-1">Vender ${safeText(p.name)}</h3>
                 <p class="text-slate-500 text-sm mb-4">PVP: <span class="font-semibold text-green-600">${Number(p.price).toFixed(2)}€</span></p>
                 <div class="space-y-3">
                     <div>
@@ -1438,7 +1455,7 @@
                 const p = (m.currentWeight / m.totalWeight) * 100;
                 return `
                 <div class="space-y-2">
-                    <div class="flex justify-between text-sm"><span class="font-medium">${m.name} (${m.color})</span><span class="${p < 20 ? 'text-red-500 font-bold' : 'text-slate-500'}">${m.currentWeight}g</span></div>
+                    <div class="flex justify-between text-sm"><span class="font-medium">${safeText(m.name)} (${safeText(m.color)})</span><span class="${p < 20 ? 'text-red-500 font-bold' : 'text-slate-500'}">${m.currentWeight}g</span></div>
                     <div class="w-full bg-slate-200 rounded-full h-2">
                         <div class="h-2 rounded-full transition-all ${p < 20 ? 'bg-red-500' : p < 50 ? 'bg-orange-400' : 'bg-indigo-500'}" style="width: ${p}%"></div>
                     </div>
@@ -1457,7 +1474,7 @@
                 <div class="space-y-2">
                     ${inStockProducts.map(p => `
                         <div class="flex justify-between text-sm items-center py-2 border-b border-slate-50 last:border-0">
-                            <span class="font-medium text-slate-700">${p.name}</span>
+                            <span class="font-medium text-slate-700">${safeText(p.name)}</span>
                             <span class="bg-slate-100 px-2 py-1 rounded text-slate-600 font-semibold">${p.stock} uds.</span>
                         </div>
                     `).join('')}
@@ -1508,15 +1525,15 @@
                 const isDelivered = o.status === 'Entregado';
                 return `
                 <tr class="border-b hover:bg-slate-50">
-                    <td class="p-4 text-slate-500">${o.date}</td>
-                    <td class="p-4 font-medium text-slate-800">${o.clientName} <span class="block text-xs text-slate-500 font-normal">${o.description || ''}</span></td>
+                    <td class="p-4 text-slate-500">${safeText(o.date)}</td>
+                    <td class="p-4 font-medium text-slate-800">${safeText(o.clientName)} <span class="block text-xs text-slate-500 font-normal">${safeText(o.description || '')}</span></td>
                     <td class="p-4 font-semibold">${Number(o.price).toFixed(2)} €</td>
                     <td class="p-4">
                         <span class="${isPaid ? 'text-green-600 font-bold' : 'text-orange-500'}">${Number(o.amountPaid).toFixed(2)} €</span>
                         ${!isPaid && Number(o.amountPaid) > 0 ? `<span class="block text-xs text-slate-400">Falta: ${(Number(o.price) - Number(o.amountPaid)).toFixed(2)} €</span>` : ''}
                     </td>
                     <td class="p-4">
-                        <span class="px-2 py-1 rounded text-xs font-semibold ${isDelivered ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}">${o.status}</span>
+                        <span class="px-2 py-1 rounded text-xs font-semibold ${isDelivered ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}">${safeText(o.status)}</span>
                     </td>
                     <td class="p-4 text-right space-x-2">
                         <button onclick="window.editOrder('${o.id}')" class="text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
@@ -1552,8 +1569,8 @@
             openModal(`
                 <h3 class="text-lg font-bold mb-4">Editar pedido</h3>
                 <div class="space-y-3">
-                    <input id="eo-client" value="${o.clientName}" placeholder="Cliente / Proyecto" class="w-full border rounded-md p-2">
-                    <input id="eo-desc" value="${o.description || ''}" placeholder="Detalles" class="w-full border rounded-md p-2">
+                    <input id="eo-client" value="${safeText(o.clientName)}" placeholder="Cliente / Proyecto" class="w-full border rounded-md p-2">
+                    <input id="eo-desc" value="${safeText(o.description || '')}" placeholder="Detalles" class="w-full border rounded-md p-2">
                     <div class="flex gap-2">
                         <div class="flex-1">
                             <label class="text-xs text-slate-500">Precio Total (€)</label>
@@ -1571,7 +1588,7 @@
                         <option value="Pendiente" ${o.status === 'Pendiente' ? 'selected' : ''}>Pendiente de entrega</option>
                         <option value="Entregado" ${o.status === 'Entregado' ? 'selected' : ''}>Entregado</option>
                     </select>
-                    <input id="eo-date" type="date" value="${o.date}" class="w-full border rounded-md p-2">
+                    <input id="eo-date" type="date" value="${safeText(o.date)}" class="w-full border rounded-md p-2">
                 </div>
                 <div class="flex gap-2 mt-5">
                     <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2 text-slate-600 hover:bg-slate-50">Cancelar</button>
@@ -1603,9 +1620,9 @@
             document.getElementById('ideas-cards').innerHTML = ideas.map(i => `
                 <div class="bg-yellow-50 rounded-xl shadow-sm border border-yellow-200 p-5 flex flex-col h-full relative">
                     <button onclick="window.deleteDocItem('ideas', '${i.id}')" class="absolute top-4 right-4 text-yellow-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-xmark"></i></button>
-                    <h4 class="font-bold text-yellow-800 text-lg pr-6 mb-2">${i.title}</h4>
-                    <p class="text-sm text-yellow-700 mb-4 whitespace-pre-wrap flex-grow">${i.description}</p>
-                    ${i.link ? `<a href="${i.link.startsWith('http') ? i.link : 'https://'+i.link}" target="_blank" class="text-xs text-indigo-600 hover:underline mt-auto inline-block truncate"><i class="fa-solid fa-link mr-1"></i>${i.link}</a>` : ''}
+                    <h4 class="font-bold text-yellow-800 text-lg pr-6 mb-2">${safeText(i.title)}</h4>
+                    <p class="text-sm text-yellow-700 mb-4 whitespace-pre-wrap flex-grow">${safeText(i.description)}</p>
+                    ${safeExternalUrl(i.link) ? `<a href="${safeText(safeExternalUrl(i.link))}" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 hover:underline mt-auto inline-block truncate"><i class="fa-solid fa-link mr-1"></i>${safeText(i.link)}</a>` : ''}
                 </div>
             `).join('') || `<div class="col-span-full p-8 text-center text-slate-500 border-2 border-dashed rounded-xl">No hay ideas registradas. ¡Anota tu próxima inspiración!</div>`;
         }
@@ -1628,7 +1645,6 @@
 
         // ---------- PRODUCCIÓN ----------
         const printJobsRef = () => collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'printJobs');
-        const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
         const durationText = (mins) => {
             if (mins === null || mins === undefined || mins === '') return '—';
             const total = Math.max(0, Math.round(Number(mins)));
