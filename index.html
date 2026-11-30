@@ -361,6 +361,8 @@
                     <span class="text-xs text-slate-500 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2">Presupuestos internos · Importes antes de impuestos</span>
                 </div>
 
+                <div id="pc-source-note" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-4 mb-5 text-sm text-indigo-950" role="status" aria-live="polite"></div>
+
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                     <form id="form-price-calculator" class="space-y-5">
                         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6">
@@ -1840,6 +1842,7 @@
                     <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                         ${j.status === 'En cola' ? `<button onclick="window.startPrintJob('${j.id}')" class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-play mr-1"></i>Iniciar</button>` : ''}
                         ${['En cola','Imprimiendo'].includes(j.status) ? `<button onclick="window.recordPrintResult('${j.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-check mr-1"></i>Registrar resultado</button>` : ''}
+                        <button onclick="window.calculatePrintJobCost('${j.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-calculator mr-1"></i>Calcular coste</button>
                         <button onclick="window.editPrintJob('${j.id}')" class="border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm px-3 py-2 rounded-md">Editar</button>
                         <button onclick="window.deletePrintJob('${j.id}')" class="text-red-500 hover:text-red-700 text-sm px-2 py-2 rounded-md" title="Eliminar registro"><i class="fa-solid fa-trash"></i></button>
                     </div>
@@ -2086,11 +2089,134 @@
             };
         }
 
+        // ---------- ENLACE PRODUCCIÓN -> CALCULADORA ----------
+        let currentPriceSource = null;
+
+        window.calculatePrintJobCost = function(id) {
+            const job = printJobs.find(item => item.id === id);
+            if (!job) {
+                showToast('No se encuentra la placa de producción.', 'error');
+                return;
+            }
+
+            const units = Math.max(1, Math.floor(Number(job.units || 1)));
+            const entries = Array.isArray(job.materialsUsed) && job.materialsUsed.length
+                ? job.materialsUsed
+                : ((job.materialId || job.materialName || job.color)
+                    ? [{ materialId: job.materialId, materialName: job.materialName, color: job.color, estimatedGrams: job.estimatedGrams }]
+                    : []);
+
+            const referenceGrams = entries.reduce((sum, entry) => {
+                const value = Number(entry.estimatedGrams || 0);
+                return sum + (Number.isFinite(value) && value > 0 ? value : 0);
+            }, 0) || Math.max(0, Number(job.estimatedGrams || 0));
+
+            const totalGrams = job.actualGrams !== null && job.actualGrams !== undefined && Number.isFinite(Number(job.actualGrams))
+                ? Math.max(0, Number(job.actualGrams))
+                : referenceGrams;
+
+            const totalMinutes = job.actualMinutes !== null && job.actualMinutes !== undefined && Number.isFinite(Number(job.actualMinutes))
+                ? Math.max(0, Number(job.actualMinutes))
+                : Math.max(0, Number(job.estimatedMinutes || 0));
+
+            const fallbackKgPrice = priceCalcValue('filament');
+            let weightedMaterialCost = 0;
+            let weightedReferenceGrams = 0;
+            const missingPrices = [];
+            const materialBreakdown = [];
+
+            entries.forEach(entry => {
+                const slicerGrams = Math.max(0, Number(entry.estimatedGrams || 0));
+                if (!slicerGrams) return;
+
+                const material = materials.find(item => item.id === entry.materialId);
+                const totalWeight = Number(material && material.totalWeight);
+                const spoolCost = Number(material && material.cost);
+                const hasInventoryPrice = Boolean(
+                    material &&
+                    Number.isFinite(totalWeight) && totalWeight > 0 &&
+                    Number.isFinite(spoolCost) && spoolCost >= 0
+                );
+                const kgPrice = hasInventoryPrice ? (spoolCost / totalWeight) * 1000 : fallbackKgPrice;
+
+                weightedMaterialCost += slicerGrams * kgPrice / 1000;
+                weightedReferenceGrams += slicerGrams;
+
+                const label = [material && material.name || entry.materialName, entry.color || material && material.color].filter(Boolean).join(' · ') || 'Filamento sin nombre';
+                if (!hasInventoryPrice) missingPrices.push(label);
+                materialBreakdown.push(label + ': ' + slicerGrams.toFixed(1) + ' g · ' + kgPrice.toFixed(2) + ' €/kg' + (hasInventoryPrice ? '' : ' (valor manual)'));
+            });
+
+            const effectiveKgPrice = weightedReferenceGrams > 0
+                ? (weightedMaterialCost / weightedReferenceGrams) * 1000
+                : fallbackKgPrice;
+
+            const setupMinutes = Math.max(0, Number(job.setupMinutes || 0));
+            const finishMinutesTotal = Math.max(0, Number(job.finishMinutes || 0));
+            const actualsUsed = {
+                grams: job.actualGrams !== null && job.actualGrams !== undefined && Number.isFinite(Number(job.actualGrams)),
+                minutes: job.actualMinutes !== null && job.actualMinutes !== undefined && Number.isFinite(Number(job.actualMinutes))
+            };
+
+            const setInput = (id, value) => {
+                const node = document.getElementById('pc-' + id);
+                if (node) node.value = String(Number.isFinite(value) ? Number(value.toFixed(3)) : 0);
+            };
+
+            // La placa completa se reparte entre las unidades indicadas.
+            // La mezcla €/kg se pondera por los gramos de cada filamento del laminador.
+            setInput('grams', totalGrams / units);
+            setInput('hours', (totalMinutes / 60) / units);
+            setInput('qty', units);
+            setInput('filament', effectiveKgPrice);
+            setInput('setup', setupMinutes);
+            setInput('handling', 0);
+            setInput('finish', finishMinutesTotal / units);
+
+            currentPriceSource = {
+                id: job.id,
+                name: job.name || 'Placa sin nombre',
+                printer: job.printer || 'Impresora no indicada',
+                status: job.status || 'Estado no indicado',
+                units: units,
+                grams: totalGrams,
+                minutes: totalMinutes,
+                usedActualGrams: actualsUsed.grams,
+                usedActualMinutes: actualsUsed.minutes
+            };
+
+            const sourceNote = document.getElementById('pc-source-note');
+            if (sourceNote) {
+                const gramLabel = actualsUsed.grams ? 'consumo real' : 'gramos estimados de OrcaSlicer';
+                const timeLabel = actualsUsed.minutes ? 'tiempo real de máquina' : 'tiempo estimado de OrcaSlicer';
+                let note = '<div class="font-semibold mb-1"><i class="fa-solid fa-link mr-2"></i>Datos importados de Producción: ' + safeText(currentPriceSource.name) + '</div>';
+                note += '<p>' + safeText(currentPriceSource.printer) + ' · ' + units + ' unidades · ' + totalGrams.toFixed(1) + ' g (' + gramLabel + ') · ' + durationText(totalMinutes) + ' (' + timeLabel + ')</p>';
+                note += '<p class="mt-1">Material ponderado: ' + effectiveKgPrice.toFixed(2) + ' €/kg. El cálculo reparte el tiempo y el material de la placa entre las unidades.</p>';
+                if (materialBreakdown.length) {
+                    note += '<p class="mt-2 text-xs">' + materialBreakdown.map(safeText).join(' · ') + '</p>';
+                }
+                if (missingPrices.length) {
+                    note += '<p class="mt-2 text-amber-800 font-medium">Atención: ' + missingPrices.length + ' filamento(s) sin precio de bobina asociado. Para esas líneas se ha utilizado el valor €/kg que ya tenía la calculadora.</p>';
+                }
+                if (job.status === 'Fallida' || job.status === 'Parcial') {
+                    note += '<p class="mt-2 text-amber-800 font-medium">La placa figura como ' + safeText(job.status) + '. El coste refleja este intento de producción y no necesariamente el coste estándar de una unidad vendible.</p>';
+                }
+                note += '<p class="mt-2 text-xs">Preparación/retirada y acabados registrados se incorporan al trabajo manual. Puedes ajustar cualquier campo; no se modifica ni se guarda ningún dato de la placa.</p>';
+                sourceNote.innerHTML = note;
+                sourceNote.classList.remove('hidden');
+            }
+
+            window.switchTab('calculator');
+            calculatePrice();
+            showToast('Datos de la placa enviados a la calculadora');
+        };
+
         function copyPriceQuote() {
             const quote = window.currentPriceQuote;
             if (!quote) { showToast('Revisa los márgenes y la comisión antes de copiar.', 'error'); return; }
             const text = [
                 'ZRI DI STUDIO · PRESUPUESTO',
+                currentPriceSource ? 'Placa de producción: ' + currentPriceSource.name + ' (' + currentPriceSource.printer + ')' : '',
                 'Unidades: ' + quote.qty,
                 'Filamento por unidad: ' + quote.grams + ' g · Impresión por unidad: ' + quote.hours + ' h',
                 'Coste real unitario: ' + priceCalcEuro(quote.cost),
@@ -2116,6 +2242,12 @@
         document.getElementById('pc-print')?.addEventListener('click', () => window.print());
         document.getElementById('pc-reset')?.addEventListener('click', () => {
             priceCalcForm?.reset();
+            currentPriceSource = null;
+            const sourceNote = document.getElementById('pc-source-note');
+            if (sourceNote) {
+                sourceNote.textContent = '';
+                sourceNote.classList.add('hidden');
+            }
             calculatePrice();
         });
         calculatePrice();
