@@ -1059,9 +1059,13 @@
                     if (materialRef && delta !== 0) {
                         const materialSnap = await transaction.get(materialRef);
                         if (!materialSnap.exists()) throw new Error('La bobina asociada ya no existe. No se ha modificado la venta.');
-                        const available = Number(materialSnap.data().currentWeight || 0);
-                        if (available - delta < 0) throw new Error('No hay suficiente material en la bobina para ese ajuste.');
-                        transaction.update(materialRef, { currentWeight: available - delta });
+                        const available = Number(materialSnap.data().currentWeight);
+                        const totalWeight = Number(materialSnap.data().totalWeight);
+                        const adjustedWeight = available - delta;
+                        if (![available, totalWeight, adjustedWeight].every(Number.isFinite) || totalWeight <= 0 || available < 0 || adjustedWeight < 0 || adjustedWeight > totalWeight) {
+                            throw new Error('El ajuste dejaría un stock de bobina inválido o fuera de su peso total.');
+                        }
+                        transaction.update(materialRef, { currentWeight: adjustedWeight });
                     }
 
                     transaction.update(saleRef, {
@@ -1262,10 +1266,14 @@
                             if (!materialRef) throw new Error('Esta venta no tiene una bobina asociada. No se ha borrado para no perder la trazabilidad del material.');
                             const materialSnap = await transaction.get(materialRef);
                             if (!materialSnap.exists()) throw new Error('La bobina asociada ya no existe. No se ha borrado la venta ni modificado el inventario.');
-                            const weight = Number(materialSnap.data().currentWeight || 0);
+                            const weight = Number(materialSnap.data().currentWeight);
+                            const totalWeight = Number(materialSnap.data().totalWeight);
                             const gramsToRestore = Number(grams || 0);
-                            if (!Number.isFinite(gramsToRestore) || gramsToRestore < 0) throw new Error('Los gramos de la venta no son válidos.');
-                            transaction.update(materialRef, { currentWeight: weight + gramsToRestore });
+                            const restoredWeight = weight + gramsToRestore;
+                            if (![weight, totalWeight, gramsToRestore, restoredWeight].every(Number.isFinite) || totalWeight <= 0 || weight < 0 || gramsToRestore < 0 || restoredWeight > totalWeight) {
+                                throw new Error('La devolución superaría el peso total o el stock de la bobina no es válido. No se ha borrado la venta.');
+                            }
+                            transaction.update(materialRef, { currentWeight: restoredWeight });
                         }
                         transaction.delete(itemRef);
                     });
@@ -1300,8 +1308,10 @@
                     const liveProduct = productSnap.data();
                     const liveMaterial = materialSnap.data();
                     const grams = Number(liveProduct.weight);
-                    const available = Number(liveMaterial.currentWeight || 0);
+                    const available = Number(liveMaterial.currentWeight);
+                    const totalWeight = Number(liveMaterial.totalWeight);
                     if (!Number.isFinite(grams) || grams <= 0) throw new Error('El peso de filamento del producto no es válido.');
+                    if (![available, totalWeight].every(Number.isFinite) || totalWeight <= 0 || available < 0 || available > totalWeight) throw new Error('El stock actual de la bobina no es válido.');
                     if (available < grams) throw new Error('No hay suficiente filamento en la bobina.');
 
                     transaction.update(materialRef, { currentWeight: available - grams });
@@ -1372,6 +1382,7 @@
                     const snapshot = await transaction.get(productRef);
                     if (!snapshot.exists()) throw new Error('Producto no encontrado.');
                     const stock = Number(snapshot.data().stock || 0);
+                    if (!Number.isInteger(stock) || stock < 0) throw new Error('El stock actual del producto no es válido.');
                     const newStock = stock + step;
                     if (newStock < 0) throw new Error('El stock no puede ser negativo.');
                     transaction.update(productRef, { stock: newStock });
@@ -1471,7 +1482,9 @@
                 await runTransaction(db, async (transaction) => {
                     const materialSnap = await transaction.get(materialRef);
                     if (!materialSnap.exists()) throw new Error('Filamento no encontrado.');
-                    const available = Number(materialSnap.data().currentWeight || 0);
+                    const available = Number(materialSnap.data().currentWeight);
+                    const totalWeight = Number(materialSnap.data().totalWeight);
+                    if (![available, totalWeight].every(Number.isFinite) || totalWeight <= 0 || available < 0 || available > totalWeight) throw new Error('El stock actual de la bobina no es válido.');
                     if (available < grams) throw new Error('No hay suficiente material en la bobina.');
                     transaction.update(materialRef, { currentWeight: available - grams });
                     transaction.set(saleRef, saleData);
