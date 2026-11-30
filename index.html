@@ -143,7 +143,7 @@
                 <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2 mb-6">
                     <i class="fa-solid fa-chart-pie text-indigo-600"></i> Estado Financiero y Operativo
                 </h2>
-                <p class="text-sm text-slate-500 mb-5">Resumen orientativo: los ingresos suman ventas y cobros anotados en pedidos. El coste de bobinas suma el precio completo de cada bobina registrada, aunque aún quede filamento; los gastos suman todos los conceptos guardados en Gastos. Por eso la diferencia no equivale al beneficio neto. No registres dos veces un mismo cobro (como pedido y como venta).</p>
+                <p class="text-sm text-slate-500 mb-5">Resumen orientativo: los cobros suman ventas y anticipos anotados en pedidos. El coste de bobinas suma el precio completo de cada bobina registrada, aunque aún quede filamento; los gastos suman todos los conceptos guardados en Gastos. No registres una compra de bobina también en Gastos ni anotes el mismo cobro a la vez como pedido y venta. Por eso la diferencia no equivale al beneficio neto.</p>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8" id="dashboard-cards"></div>
 
@@ -836,6 +836,7 @@
             if (!m) return;
             openModal(`
                 <h3 class="text-lg font-bold mb-4">Editar bobina</h3>
+                <p class="text-xs text-slate-500 mb-3">Para una bobina nueva, crea otra ficha. Cambiar aquí el peso total o el coste modifica el precio por gramo usado en los cálculos asociados a esta bobina.</p>
                 <div class="space-y-3">
                     <input id="em-name" value="${safeText(m.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
                     <input id="em-color" value="${safeText(m.color)}" placeholder="Color" class="w-full border rounded-md p-2">
@@ -1137,6 +1138,7 @@
             const options = materials.map(m => `<option value="${safeText(m.id)}" ${m.id === p.materialId ? 'selected' : ''}>${safeText(m.name)} (${safeText(m.color)})</option>`).join('');
             openModal(`
                 <h3 class="text-lg font-bold mb-4">Editar producto</h3>
+                <p class="text-xs text-slate-500 mb-3">Si hay unidades en stock, no cambies la bobina, los gramos ni las horas de fabricación. Para una receta nueva, crea otro producto o deja el stock anterior a cero antes de modificarla.</p>
                 <div class="space-y-3">
                     <input id="ep-name" value="${safeText(p.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
                     <select id="ep-material" class="w-full border rounded-md p-2 bg-white">${options}</select>
@@ -1165,6 +1167,12 @@
                 const stock = Number(document.getElementById('ep-stock').value || 0);
                 if (!name || !materials.some(item => item.id === materialId) || ![weight, hours, price, stock].every(Number.isFinite) || weight <= 0 || hours < 0 || price < 0 || !Number.isInteger(stock) || stock < 0) {
                     showToast('Revisa el producto: bobina existente, peso positivo y stock entero no negativo.', 'error');
+                    return;
+                }
+                const currentProduct = products.find(item => item.id === id);
+                if (currentProduct && Number(currentProduct.stock || 0) > 0 && stock > 0 &&
+                    (materialId !== currentProduct.materialId || weight !== Number(currentProduct.weight) || hours !== Number(currentProduct.hours || 0))) {
+                    showToast('Este producto aún tiene stock. No cambies bobina, gramos u horas hasta agotar ese stock; crea otro producto para una receta nueva.', 'error');
                     return;
                 }
                 await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', id), {
