@@ -49,6 +49,19 @@
             background: #4f46e5; color: white; text-align: center;
             font-size: 0.8rem; padding: 6px; transition: transform 0.3s;
         }
+    
+        @media print {
+            @page { margin: 12mm; }
+            body * { visibility: hidden !important; }
+            #view-calculator, #view-calculator * { visibility: visible !important; }
+            #view-calculator { display: block !important; position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #111 !important; }
+            #view-calculator .no-print { display: none !important; }
+            #view-calculator .bg-white, #view-calculator .bg-slate-50 { background: #fff !important; }
+            #view-calculator .text-slate-800, #view-calculator .text-slate-900 { color: #111 !important; }
+            #view-calculator .text-slate-500, #view-calculator .text-slate-600 { color: #444 !important; }
+            #view-calculator .shadow-sm { box-shadow: none !important; }
+        }
+
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
@@ -106,6 +119,7 @@
                         <button onclick="switchTab('sales')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-sales">Ventas</button>
                         <button onclick="switchTab('orders')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-orders">Pedidos</button>
                         <button onclick="switchTab('production')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-production"><i class="fa-solid fa-print mr-1"></i>Producción</button>
+                        <button onclick="switchTab('calculator')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-calculator"><i class="fa-solid fa-calculator mr-1"></i>Calculadora</button>
                         <button onclick="switchTab('ideas')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-ideas">Ideas</button>
                         <button onclick="switchTab('cash')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-cash">Caja</button>
                         <button onclick="switchTab('expenses')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-expenses">Gastos</button>
@@ -334,6 +348,102 @@
                         <tbody id="table-orders" class="text-sm"></tbody>
                     </table>
                 </div>
+            </div>
+
+
+            <!-- CONTENEDOR CALCULADORA DE PRECIOS -->
+            <div id="view-calculator" class="view-section hidden">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-calculator text-indigo-600"></i> Calculadora de precios</h2>
+                        <p class="text-sm text-slate-500 mt-1">Calcula el coste real, el precio directo y la viabilidad de vender también a tiendas.</p>
+                    </div>
+                    <span class="text-xs text-slate-500 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2">Presupuestos internos · Importes antes de impuestos</span>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                    <form id="form-price-calculator" class="space-y-5">
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">1. Datos de la pieza</h3>
+                            <p class="text-xs text-slate-500 mb-4">Introduce gramos y horas por unidad. La preparación se reparte entre todas las unidades del pedido.</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div><label for="pc-grams" class="block text-xs font-medium text-slate-600 mb-1">Filamento por unidad (gramos)</label><input id="pc-grams" type="number" min="0" step="0.1" value="220" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-hours" class="block text-xs font-medium text-slate-600 mb-1">Tiempo de impresión por unidad (horas)</label><input id="pc-hours" type="number" min="0" step="0.1" value="19" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-qty" class="block text-xs font-medium text-slate-600 mb-1">Unidades del pedido</label><input id="pc-qty" type="number" min="1" step="1" value="1" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-setup" class="block text-xs font-medium text-slate-600 mb-1">Preparación del pedido (minutos, total)</label><input id="pc-setup" type="number" min="0" step="1" value="0" class="w-full border rounded-md p-2.5"><p class="text-xs text-slate-400 mt-1">Se reparte entre las unidades.</p></div>
+                                <div><label for="pc-handling" class="block text-xs font-medium text-slate-600 mb-1">Manipulación por unidad (minutos)</label><input id="pc-handling" type="number" min="0" step="1" value="10" class="w-full border rounded-md p-2.5"><p class="text-xs text-slate-400 mt-1">Retirar soportes, limpiar, revisar y preparar.</p></div>
+                                <div><label for="pc-finish" class="block text-xs font-medium text-slate-600 mb-1">Acabado / pintura por unidad (minutos)</label><input id="pc-finish" type="number" min="0" step="1" value="0" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-extras" class="block text-xs font-medium text-slate-600 mb-1">Pintura y consumibles por unidad (€)</label><input id="pc-extras" type="number" min="0" step="0.01" value="0" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-pack" class="block text-xs font-medium text-slate-600 mb-1">Embalaje por unidad (€)</label><input id="pc-pack" type="number" min="0" step="0.01" value="0" class="w-full border rounded-md p-2.5"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">2. Costes de ZRI DI STUDIO</h3>
+                            <p class="text-xs text-slate-500 mb-4">Valores iniciales de la calculadora anterior. Puedes modificarlos en cada presupuesto.</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div><label for="pc-filament" class="block text-xs font-medium text-slate-600 mb-1">Filamento (€/kg)</label><input id="pc-filament" type="number" min="0" step="0.1" value="15" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-waste" class="block text-xs font-medium text-slate-600 mb-1">Desperdicio de material (%)</label><input id="pc-waste" type="number" min="0" max="100" step="1" value="7" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-amort" class="block text-xs font-medium text-slate-600 mb-1">Amortización máquina (€/h)</label><input id="pc-amort" type="number" min="0" step="0.001" value="0.1167" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-electric" class="block text-xs font-medium text-slate-600 mb-1">Electricidad (€/h)</label><input id="pc-electric" type="number" min="0" step="0.001" value="0.05" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-maint" class="block text-xs font-medium text-slate-600 mb-1">Mantenimiento (€/h)</label><input id="pc-maint" type="number" min="0" step="0.001" value="0.08" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-labor" class="block text-xs font-medium text-slate-600 mb-1">Valor del trabajo (€/hora)</label><input id="pc-labor" type="number" min="0" step="0.5" value="12" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-failure" class="block text-xs font-medium text-slate-600 mb-1">Reserva adicional para fallos (%)</label><input id="pc-failure" type="number" min="0" max="100" step="1" value="0" class="w-full border rounded-md p-2.5"><p class="text-xs text-slate-400 mt-1">El desperdicio del filamento ya se calcula aparte.</p></div>
+                                <div><label for="pc-monthly" class="block text-xs font-medium text-slate-600 mb-1">Gastos fijos imputados por unidad (€)</label><input id="pc-monthly" type="number" min="0" step="0.01" value="0" class="w-full border rounded-md p-2.5"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">3. Política de precios y canales</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div><label for="pc-directMargin" class="block text-xs font-medium text-slate-600 mb-1">Margen objetivo venta directa (%)</label><input id="pc-directMargin" type="number" min="0" max="90" step="1" value="45" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-makerMargin" class="block text-xs font-medium text-slate-600 mb-1">Margen mínimo fabricante en tienda (%)</label><input id="pc-makerMargin" type="number" min="0" max="90" step="1" value="30" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-storeMargin" class="block text-xs font-medium text-slate-600 mb-1">Margen bruto orientativo de la tienda (%)</label><input id="pc-storeMargin" type="number" min="0" max="90" step="1" value="40" class="w-full border rounded-md p-2.5"></div>
+                                <div><label for="pc-fee" class="block text-xs font-medium text-slate-600 mb-1">Comisión venta directa (%)</label><input id="pc-fee" type="number" min="0" max="90" step="1" value="0" class="w-full border rounded-md p-2.5"><p class="text-xs text-slate-400 mt-1">Wallapop u otra plataforma, cuando corresponda.</p></div>
+                                <div><label for="pc-rounding" class="block text-xs font-medium text-slate-600 mb-1">Redondeo de precios (€)</label><select id="pc-rounding" class="w-full border rounded-md p-2.5 bg-white"><option value="1" selected>Al siguiente euro</option><option value="0.5">A 0,50 €</option><option value="0.1">A 0,10 €</option><option value="0">Sin redondeo</option></select></div>
+                                <div><label for="pc-channel" class="block text-xs font-medium text-slate-600 mb-1">¿Vendes también a tiendas?</label><select id="pc-channel" class="w-full border rounded-md p-2.5 bg-white"><option value="yes" selected>Sí, comprobar ambos canales</option><option value="no">No, solo venta directa</option></select></div>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-4">Los márgenes son objetivos editables, no tarifas universales. El PVP calculado es orientativo y la tienda decide libremente su precio final.</p>
+                        </div>
+                    </form>
+
+                    <aside class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6 lg:sticky lg:top-24" aria-live="polite">
+                        <h3 class="text-lg font-semibold text-slate-800 mb-1">Resultado del presupuesto</h3>
+                        <p class="text-xs text-slate-500 mb-2" id="pc-biglabel">PVP recomendado unificado por unidad</p>
+                        <div class="text-4xl sm:text-5xl font-extrabold tracking-tight text-indigo-700 mb-1" id="pc-unified">—</div>
+                        <div class="text-sm font-semibold text-slate-600 mb-5">Total del pedido: <span id="pc-order-total" class="text-slate-900">—</span></div>
+
+                        <div class="grid grid-cols-2 gap-3 mb-5">
+                            <div class="bg-slate-50 rounded-lg p-3"><span class="block text-xs text-slate-500">Coste real por unidad</span><strong id="pc-cost" class="block text-lg text-slate-900 mt-1">—</strong></div>
+                            <div class="bg-slate-50 rounded-lg p-3"><span class="block text-xs text-slate-500">Precio directo recomendado</span><strong id="pc-direct" class="block text-lg text-slate-900 mt-1">—</strong></div>
+                            <div class="bg-slate-50 rounded-lg p-3"><span class="block text-xs text-slate-500">Precio mayorista a tienda</span><strong id="pc-wholesale" class="block text-lg text-slate-900 mt-1">—</strong></div>
+                            <div class="bg-slate-50 rounded-lg p-3"><span class="block text-xs text-slate-500">Margen fabricante mayorista</span><strong id="pc-makerPct" class="block text-lg text-slate-900 mt-1">—</strong></div>
+                        </div>
+
+                        <h4 class="text-sm font-bold text-slate-800 border-b border-slate-200 pb-2 mb-2">Desglose del coste unitario</h4>
+                        <div class="flex justify-between gap-3 py-2 text-sm border-b border-slate-100"><span class="text-slate-500">Filamento + desperdicio</span><strong id="pc-matCost">—</strong></div>
+                        <div class="flex justify-between gap-3 py-2 text-sm border-b border-slate-100"><span class="text-slate-500">Máquina (amortización, luz y mantenimiento)</span><strong id="pc-machineCost">—</strong></div>
+                        <div class="flex justify-between gap-3 py-2 text-sm border-b border-slate-100"><span class="text-slate-500">Trabajo manual y preparación</span><strong id="pc-laborCost">—</strong></div>
+                        <div class="flex justify-between gap-3 py-2 text-sm border-b border-slate-100"><span class="text-slate-500">Acabados, consumibles y embalaje</span><strong id="pc-otherCost">—</strong></div>
+                        <div class="flex justify-between gap-3 py-2 text-sm border-b border-slate-100"><span class="text-slate-500">Reserva de fallos y gastos fijos</span><strong id="pc-reserveCost">—</strong></div>
+
+                        <h4 class="text-sm font-bold text-slate-800 border-b border-slate-200 pb-2 mt-5 mb-2">Márgenes y beneficio por unidad</h4>
+                        <div class="flex justify-between gap-3 py-2 text-sm"><span class="text-slate-500">Margen venta directa al PVP recomendado</span><strong id="pc-directPct">—</strong></div>
+                        <div class="flex justify-between gap-3 py-2 text-sm"><span class="text-slate-500">Margen orientativo de la tienda</span><strong id="pc-storePct">—</strong></div>
+                        <div class="flex justify-between gap-3 py-2 text-sm"><span class="text-slate-500">Beneficio bruto directo</span><strong id="pc-directProfit">—</strong></div>
+                        <div class="flex justify-between gap-3 py-2 text-sm"><span class="text-slate-500">Beneficio bruto fabricante por mayorista</span><strong id="pc-makerProfit">—</strong></div>
+
+                        <div id="pc-status" class="rounded-lg border p-3 mt-4 text-sm bg-emerald-50 border-emerald-200 text-emerald-800">Calculando…</div>
+                        <p class="text-xs text-slate-500 mt-3" id="pc-explain"></p>
+                        <div class="flex flex-wrap gap-2 mt-5 no-print">
+                            <button type="button" id="pc-copy" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md py-2 px-4 font-medium"><i class="fa-solid fa-copy mr-2"></i>Copiar presupuesto</button>
+                            <button type="button" id="pc-print" class="border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-md py-2 px-4 font-medium"><i class="fa-solid fa-print mr-2"></i>Imprimir</button>
+                            <button type="button" id="pc-reset" class="border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-md py-2 px-4 font-medium">Restablecer</button>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-4 no-print">Esta calculadora no guarda ni modifica productos, ventas o pedidos. Puedes copiar el presupuesto para enviarlo o conservarlo.</p>
+                    </aside>
+                </div>
+                <p class="text-xs text-slate-500 mt-5 no-print">Calculadora orientativa para presupuestos internos. Comprueba que los tiempos y costes introducidos reflejan cada trabajo real; los importes se muestran antes de impuestos.</p>
             </div>
 
             <!-- CONTENEDOR IDEAS -->
@@ -1866,6 +1976,149 @@
                 showToast('Registro eliminado');
             } catch (err) { console.error(err); showToast('No se pudo eliminar: ' + err.message, 'error'); }
         };
+
+
+        // ---------- CALCULADORA DE PRECIOS ----------
+        const priceCalcForm = document.getElementById('form-price-calculator');
+        const priceCalcValue = (id) => {
+            const field = document.getElementById('pc-' + id);
+            const value = Number(field && field.value !== '' ? field.value : 0);
+            return Number.isFinite(value) ? Math.max(0, value) : 0;
+        };
+        const priceCalcEuro = (value) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number.isFinite(value) ? value : 0);
+        const priceCalcPct = (value) => (Number.isFinite(value) ? value : 0).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' %';
+        const priceCalcRound = (value, step) => step > 0 ? Math.ceil((value - 1e-9) / step) * step : value;
+        const priceCalcSet = (id, value) => { const node = document.getElementById('pc-' + id); if (node) node.textContent = value; };
+
+        function calculatePrice() {
+            if (!priceCalcForm) return;
+            const qty = Math.max(1, Math.floor(priceCalcValue('qty')));
+            const grams = priceCalcValue('grams');
+            const hours = priceCalcValue('hours');
+            const filament = priceCalcValue('filament');
+            const waste = Math.min(100, priceCalcValue('waste'));
+            const amort = priceCalcValue('amort');
+            const electric = priceCalcValue('electric');
+            const maint = priceCalcValue('maint');
+            const laborRate = priceCalcValue('labor');
+            const failureRate = Math.min(100, priceCalcValue('failure'));
+            const fixed = priceCalcValue('monthly');
+            const directTarget = Math.min(90, priceCalcValue('directMargin')) / 100;
+            const makerTarget = Math.min(90, priceCalcValue('makerMargin')) / 100;
+            const storeTarget = Math.min(90, priceCalcValue('storeMargin')) / 100;
+            const fee = Math.min(90, priceCalcValue('fee')) / 100;
+            const rounding = priceCalcValue('rounding');
+            const doWholesale = document.getElementById('pc-channel').value === 'yes';
+
+            const material = grams * (filament / 1000) * (1 + waste / 100);
+            const machine = hours * (amort + electric + maint);
+            const labor = ((priceCalcValue('setup') / qty) + priceCalcValue('handling') + priceCalcValue('finish')) * laborRate / 60;
+            const other = priceCalcValue('extras') + priceCalcValue('pack') + fixed;
+            const reserve = (material + machine + labor + other) * failureRate / 100;
+            const cost = material + machine + labor + other + reserve;
+
+            priceCalcSet('cost', priceCalcEuro(cost));
+            priceCalcSet('matCost', priceCalcEuro(material));
+            priceCalcSet('machineCost', priceCalcEuro(machine));
+            priceCalcSet('laborCost', priceCalcEuro(labor));
+            priceCalcSet('otherCost', priceCalcEuro(other));
+            priceCalcSet('reserveCost', priceCalcEuro(reserve));
+            priceCalcSet('storePct', doWholesale ? priceCalcPct(storeTarget * 100) : '—');
+
+            const directDenominator = 1 - directTarget - fee;
+            if (directDenominator <= 0) {
+                priceCalcSet('unified', 'No válido');
+                priceCalcSet('order-total', '—');
+                priceCalcSet('direct', '—');
+                priceCalcSet('wholesale', doWholesale ? '—' : 'No aplicado');
+                priceCalcSet('makerPct', '—');
+                priceCalcSet('directPct', '—');
+                priceCalcSet('directProfit', '—');
+                priceCalcSet('makerProfit', '—');
+                priceCalcSet('status', 'El margen directo más la comisión debe ser inferior al 100 %. Reduce alguno de esos valores.');
+                document.getElementById('pc-status').className = 'rounded-lg border p-3 mt-4 text-sm bg-red-50 border-red-200 text-red-800';
+                priceCalcSet('explain', 'No se puede calcular un precio que cubra el coste con esta combinación de margen y comisión.');
+                window.currentPriceQuote = null;
+                return;
+            }
+
+            const directPrice = priceCalcRound(cost / directDenominator, rounding);
+            const wholesaleMinimum = cost / (1 - makerTarget);
+            const storePvp = wholesaleMinimum / (1 - storeTarget);
+            const storePvpRounded = priceCalcRound(storePvp, rounding);
+            const pvp = doWholesale ? Math.max(directPrice, storePvpRounded) : directPrice;
+            const wholesale = doWholesale ? pvp * (1 - storeTarget) : 0;
+            const makerMargin = wholesale > 0 ? (wholesale - cost) / wholesale * 100 : NaN;
+            const directMarginActual = pvp > 0 ? (pvp * (1 - fee) - cost) / pvp * 100 : NaN;
+            const directProfit = pvp * (1 - fee) - cost;
+            const makerProfit = wholesale - cost;
+
+            priceCalcSet('unified', priceCalcEuro(pvp));
+            priceCalcSet('order-total', priceCalcEuro(pvp * qty) + ' (' + qty + ' uds.)');
+            priceCalcSet('biglabel', doWholesale ? 'PVP recomendado unificado por unidad' : 'Precio recomendado de venta directa');
+            priceCalcSet('direct', priceCalcEuro(directPrice));
+            priceCalcSet('wholesale', doWholesale ? priceCalcEuro(wholesale) : 'No aplicado');
+            priceCalcSet('makerPct', doWholesale ? priceCalcPct(makerMargin) : '—');
+            priceCalcSet('directPct', priceCalcPct(directMarginActual));
+            priceCalcSet('directProfit', priceCalcEuro(directProfit));
+            priceCalcSet('makerProfit', doWholesale ? priceCalcEuro(makerProfit) : '—');
+
+            const statusNode = document.getElementById('pc-status');
+            if (!doWholesale) {
+                statusNode.className = 'rounded-lg border p-3 mt-4 text-sm bg-emerald-50 border-emerald-200 text-emerald-800';
+                statusNode.textContent = 'Venta directa: el precio recomendado cubre el coste y alcanza el margen objetivo configurado.';
+            } else if (makerMargin + 1e-7 >= makerTarget * 100) {
+                statusNode.className = 'rounded-lg border p-3 mt-4 text-sm bg-emerald-50 border-emerald-200 text-emerald-800';
+                statusNode.textContent = 'Canales compatibles: con este PVP, la venta directa y la venta a tienda alcanzan los márgenes objetivo configurados.';
+            } else {
+                statusNode.className = 'rounded-lg border p-3 mt-4 text-sm bg-red-50 border-red-200 text-red-800';
+                statusNode.textContent = 'Revisar canal tienda: el mayorista no deja el margen mínimo configurado al fabricante. Sube el PVP, revisa el margen comercial o vende este producto solo directamente.';
+            }
+
+            priceCalcSet('explain', doWholesale
+                ? 'El precio directo calculado por margen sería ' + priceCalcEuro(directPrice) + '. Para que también sea viable la venta a tiendas con los márgenes elegidos, el PVP sube a ' + priceCalcEuro(pvp) + '. El mayorista se calcula aplicando el margen orientativo de tienda.'
+                : 'El precio se calcula para el margen directo configurado, incluyendo la comisión indicada. No se ha calculado precio mayorista.');
+
+            window.currentPriceQuote = {
+                qty, grams, hours, cost, pvp, directPrice, wholesale, material, machine,
+                labor, other, reserve, directMarginActual, makerMargin, directProfit,
+                makerProfit, total: pvp * qty
+            };
+        }
+
+        function copyPriceQuote() {
+            const quote = window.currentPriceQuote;
+            if (!quote) { showToast('Revisa los márgenes y la comisión antes de copiar.', 'error'); return; }
+            const text = [
+                'ZRI DI STUDIO · PRESUPUESTO',
+                'Unidades: ' + quote.qty,
+                'Filamento por unidad: ' + quote.grams + ' g · Impresión por unidad: ' + quote.hours + ' h',
+                'Coste real unitario: ' + priceCalcEuro(quote.cost),
+                'Precio directo recomendado: ' + priceCalcEuro(quote.directPrice),
+                'PVP recomendado: ' + priceCalcEuro(quote.pvp),
+                'Total del pedido: ' + priceCalcEuro(quote.total),
+                quote.wholesale ? 'Precio mayorista orientativo por unidad: ' + priceCalcEuro(quote.wholesale) : '',
+                quote.wholesale ? 'Margen fabricante mayorista: ' + priceCalcPct(quote.makerMargin) : ''
+            ].filter(Boolean).join('\n');
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast('Presupuesto copiado'))
+                    .catch(() => window.prompt('Copia el presupuesto:', text));
+            } else {
+                window.prompt('Copia el presupuesto:', text);
+            }
+        }
+
+        priceCalcForm?.addEventListener('input', calculatePrice);
+        priceCalcForm?.addEventListener('change', calculatePrice);
+        document.getElementById('pc-copy')?.addEventListener('click', copyPriceQuote);
+        document.getElementById('pc-print')?.addEventListener('click', () => window.print());
+        document.getElementById('pc-reset')?.addEventListener('click', () => {
+            priceCalcForm?.reset();
+            calculatePrice();
+        });
+        calculatePrice();
 
         // ---------- BACKUP ----------
         document.getElementById('btn-backup')?.addEventListener('click', () => {
