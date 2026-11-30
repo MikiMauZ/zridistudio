@@ -610,6 +610,7 @@
             loadedCollections.add(name);
             if (loadedCollections.size >= requiredCollections.length) {
                 document.getElementById('sync-banner').classList.add('hidden');
+                if (CURRENT_USER_ID && auth.currentUser?.uid === CURRENT_USER_ID) appView.classList.remove('hidden');
             }
         }
 
@@ -638,7 +639,7 @@
             if (user) {
                 CURRENT_USER_ID = user.uid;
                 authView.classList.add('hidden');
-                appView.classList.remove('hidden');
+                appView.classList.add('hidden');
                 document.getElementById('sync-banner').classList.remove('hidden');
                 loadedCollections = new Set();
                 initDataListeners();
