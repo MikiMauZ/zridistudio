@@ -575,7 +575,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // TUS CLAVES OFICIALES
         const firebaseConfig = {
@@ -1003,8 +1003,9 @@
         };
 
         window.saveSale = async function(id) {
-            const s = sales.find(x => x.id === id);
-            if (!s) return;
+            const sale = sales.find(item => item.id === id);
+            if (!sale) return;
+
             try {
                 const newGrams = Number(document.getElementById('es-grams').value);
                 const newHours = Number(document.getElementById('es-hours').value || 0);
@@ -1014,28 +1015,34 @@
                     showToast('Gramos, horas, precio y propina deben ser valores válidos y no negativos.', 'error');
                     return;
                 }
-                const delta = newGrams - Number(s.gramsUsed || 0);
-                if (!s.isFromStock && delta !== 0 && s.materialId) {
-                    const m = materials.find(x => x.id === s.materialId);
-                    if (m) {
-                        if (m.currentWeight - delta < 0) {
-                            showToast('No hay suficiente material en la bobina para ese ajuste', 'error');
-                            return;
+
+                const saleRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'sales', id);
+                const delta = newGrams - Number(sale.gramsUsed || 0);
+                const materialRef = (!sale.isFromStock && sale.materialId)
+                    ? doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', sale.materialId)
+                    : null;
+
+                await runTransaction(db, async (transaction) => {
+                    if (materialRef && delta !== 0) {
+                        const materialSnap = await transaction.get(materialRef);
+                        if (materialSnap.exists()) {
+                            const available = Number(materialSnap.data().currentWeight || 0);
+                            if (available - delta < 0) throw new Error('No hay suficiente material en la bobina para ese ajuste.');
+                            transaction.update(materialRef, { currentWeight: available - delta });
                         }
-                        await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', m.id), {
-                            currentWeight: Number(m.currentWeight) - delta
-                        });
                     }
-                }
-                await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'sales', id), {
-                    projectName: document.getElementById('es-name').value,
-                    gramsUsed: newGrams,
-                    hours: newHours,
-                    price: newPrice,
-                    tip: newTip,
-                    paymentMethod: document.getElementById('es-payment').value,
-                    date: document.getElementById('es-date').value
+
+                    transaction.update(saleRef, {
+                        projectName: document.getElementById('es-name').value,
+                        gramsUsed: newGrams,
+                        hours: newHours,
+                        price: newPrice,
+                        tip: newTip,
+                        paymentMethod: document.getElementById('es-payment').value,
+                        date: document.getElementById('es-date').value
+                    });
                 });
+
                 window.closeModal();
                 showToast('Venta actualizada');
             } catch (err) {
@@ -1163,60 +1170,125 @@
 
         // ---------- ACCIONES COMPARTIDAS ----------
         window.deleteDocItem = async (col, id, matId = null, grams = 0, isFromStock = false, prodId = null) => {
-            if (confirm('¿Seguro que quieres borrar esto de forma permanente?')) {
-                try {
-                    if (col === 'sales') {
-                        if (isFromStock && prodId && prodId !== 'undefined') {
-                            const p = products.find(x => x.id === prodId);
-                            if (p) await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId), { stock: Number(p.stock || 0) + 1 });
-                        } else if (matId && matId !== 'undefined') {
-                            const m = materials.find(x => x.id === matId);
-                            if (m) await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', matId), { currentWeight: Number(m.currentWeight) + Number(grams) });
+            if (!confirm('¿Seguro que quieres borrar esto de forma permanente?')) return;
+
+            try {
+                const itemRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, col, id);
+                if (col === 'sales') {
+                    const materialRef = (!isFromStock && matId && matId !== 'undefined')
+                        ? doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', matId)
+                        : null;
+                    const productRef = (isFromStock && prodId && prodId !== 'undefined')
+                        ? doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId)
+                        : null;
+
+                    await runTransaction(db, async (transaction) => {
+                        if (productRef) {
+                            const productSnap = await transaction.get(productRef);
+                            if (productSnap.exists()) {
+                                const stock = Number(productSnap.data().stock || 0);
+                                transaction.update(productRef, { stock: stock + 1 });
+                            }
+                        } else if (materialRef) {
+                            const materialSnap = await transaction.get(materialRef);
+                            if (materialSnap.exists()) {
+                                const weight = Number(materialSnap.data().currentWeight || 0);
+                                transaction.update(materialRef, { currentWeight: weight + Number(grams || 0) });
+                            }
                         }
-                    }
-                    await deleteDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, col, id));
-                    showToast('Elemento borrado correctamente');
-                } catch (e) {
-                    console.error(e);
-                    showToast('Hubo un error al borrar: ' + e.message, 'error');
+                        transaction.delete(itemRef);
+                    });
+                } else {
+                    await deleteDoc(itemRef);
                 }
+                showToast('Elemento borrado correctamente');
+            } catch (e) {
+                console.error(e);
+                showToast('Hubo un error al borrar: ' + e.message, 'error');
             }
         };
 
+
+
         window.fabricateProduct = async (prodId) => {
-            const p = products.find(x => x.id === prodId);
-            if (!p) return;
-            const m = materials.find(x => x.id === p.materialId);
+            const product = products.find(item => item.id === prodId);
+            if (!product) return;
 
-            if (!m) return showToast('Filamento no encontrado', 'error');
-            if (m.currentWeight < p.weight) return showToast('No hay suficiente filamento en la bobina', 'error');
+            if (!product.materialId) return showToast('Este producto no tiene una bobina asociada.', 'error');
 
-            await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', m.id), { currentWeight: Number(m.currentWeight) - Number(p.weight) });
-            await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId), { stock: Number(p.stock || 0) + 1 });
-            showToast(`Fabricado: +1 ${p.name}`);
+            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId);
+            const materialRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', product.materialId);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const productSnap = await transaction.get(productRef);
+                    const materialSnap = await transaction.get(materialRef);
+                    if (!productSnap.exists()) throw new Error('Producto no encontrado.');
+                    if (!materialSnap.exists()) throw new Error('Filamento no encontrado.');
+
+                    const liveProduct = productSnap.data();
+                    const liveMaterial = materialSnap.data();
+                    const grams = Number(liveProduct.weight);
+                    const available = Number(liveMaterial.currentWeight || 0);
+                    if (!Number.isFinite(grams) || grams <= 0) throw new Error('El peso de filamento del producto no es válido.');
+                    if (available < grams) throw new Error('No hay suficiente filamento en la bobina.');
+
+                    transaction.update(materialRef, { currentWeight: available - grams });
+                    transaction.update(productRef, { stock: Number(liveProduct.stock || 0) + 1 });
+                });
+                showToast('Fabricado: +1 ' + product.name);
+            } catch (err) {
+                console.error(err);
+                showToast('No se pudo fabricar: ' + err.message, 'error');
+            }
         };
+
+
 
         window.sellProduct = async (prodId) => {
-            const p = products.find(x => x.id === prodId);
-            if (!p || Number(p.stock) < 1) return showToast('No hay stock para vender', 'error');
+            const product = products.find(item => item.id === prodId);
+            if (!product) return showToast('Producto no encontrado.', 'error');
+
             const paymentMethod = document.getElementById('sell-payment')?.value || 'Efectivo';
             const tipAmount = Number(document.getElementById('sell-tip')?.value || 0);
-            await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId), { stock: Number(p.stock) - 1 });
-            await addDoc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'sales'), {
-                projectName: `Venta Stock: ${p.name}`,
-                materialId: p.materialId,
-                productId: prodId,
-                gramsUsed: p.weight,
-                hours: p.hours || 0,
-                price: p.price,
-                tip: tipAmount,
-                paymentMethod,
-                date: new Date().toISOString().split('T')[0],
-                isFromStock: true
-            });
-            window.closeModal();
-            showToast(`Vendido: ${p.name} por ${p.price}€` + (tipAmount > 0 ? ` (+${tipAmount}€ propina)` : ''));
+            if (!Number.isFinite(tipAmount) || tipAmount < 0) return showToast('La propina debe ser un importe válido y no negativo.', 'error');
+
+            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId);
+            const saleRef = doc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'sales'));
+            const saleDate = new Date().toISOString().split('T')[0];
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const productSnap = await transaction.get(productRef);
+                    if (!productSnap.exists()) throw new Error('Producto no encontrado.');
+                    const liveProduct = productSnap.data();
+                    const stock = Number(liveProduct.stock || 0);
+                    if (stock < 1) throw new Error('No hay stock para vender.');
+
+                    transaction.update(productRef, { stock: stock - 1 });
+                    transaction.set(saleRef, {
+                        projectName: 'Venta Stock: ' + liveProduct.name,
+                        materialId: liveProduct.materialId || null,
+                        productId: prodId,
+                        gramsUsed: Number(liveProduct.weight || 0),
+                        hours: Number(liveProduct.hours || 0),
+                        price: Number(liveProduct.price || 0),
+                        tip: tipAmount,
+                        paymentMethod,
+                        date: saleDate,
+                        isFromStock: true
+                    });
+                });
+
+                window.closeModal();
+                showToast('Vendido: ' + product.name + ' por ' + Number(product.price || 0).toFixed(2) + '€' + (tipAmount > 0 ? ' (+' + tipAmount.toFixed(2) + '€ propina)' : ''));
+            } catch (err) {
+                console.error(err);
+                showToast('No se pudo registrar la venta: ' + err.message, 'error');
+            }
         };
+
+
 
         window.adjustStock = async (prodId, change) => {
             const p = products.find(x => x.id === prodId);
@@ -1270,27 +1342,41 @@
 
         document.getElementById('form-sale')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!CURRENT_USER_ID) return;
+
             const matId = document.getElementById('sale-material').value;
             const grams = Number(document.getElementById('sale-weight').value);
-            const m = materials.find(x => x.id === matId);
+            const hours = Number(document.getElementById('sale-hours').value || 0);
+            const price = Number(document.getElementById('sale-price').value);
+            const tip = Number(document.getElementById('sale-tip')?.value || 0);
+            if (![grams, hours, price, tip].every(Number.isFinite) || grams <= 0 || hours < 0 || price < 0 || tip < 0) {
+                showToast('Revisa gramos, horas, precio y propina: deben ser valores válidos y no negativos (los gramos deben ser mayores que cero).', 'error');
+                return;
+            }
 
-            if (!m || m.currentWeight < grams) return showToast('No hay suficiente material en la bobina', 'error');
-
+            const materialRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', matId);
+            const saleRef = doc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'sales'));
             const saleData = {
                 projectName: document.getElementById('sale-name').value,
                 materialId: matId,
                 gramsUsed: grams,
-                hours: Number(document.getElementById('sale-hours').value || 0),
-                price: Number(document.getElementById('sale-price').value),
-                tip: Number(document.getElementById('sale-tip')?.value || 0),
+                hours,
+                price,
+                tip,
                 paymentMethod: document.getElementById('sale-payment').value,
                 date: new Date().toISOString().split('T')[0],
                 isFromStock: false
             };
 
             try {
-                await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', matId), { currentWeight: Number(m.currentWeight) - grams });
-                await addDoc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'sales'), saleData);
+                await runTransaction(db, async (transaction) => {
+                    const materialSnap = await transaction.get(materialRef);
+                    if (!materialSnap.exists()) throw new Error('Filamento no encontrado.');
+                    const available = Number(materialSnap.data().currentWeight || 0);
+                    if (available < grams) throw new Error('No hay suficiente material en la bobina.');
+                    transaction.update(materialRef, { currentWeight: available - grams });
+                    transaction.set(saleRef, saleData);
+                });
                 e.target.reset();
                 showToast('Venta registrada');
             } catch (err) {
@@ -1298,6 +1384,8 @@
                 showToast('Error al registrar la venta: ' + err.message, 'error');
             }
         });
+
+
 
         document.getElementById('form-expense')?.addEventListener('submit', async (e) => {
             e.preventDefault();
