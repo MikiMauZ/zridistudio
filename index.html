@@ -817,7 +817,7 @@
                 <tr class="border-b hover:bg-slate-50">
                     <td class="p-4 font-medium text-slate-800">${safeText(m.name)}</td>
                     <td class="p-4">${safeText(m.color)} - ${safeText(m.type)}</td>
-                    <td class="p-4"><span class="px-2 py-1 rounded-full text-xs font-semibold ${m.currentWeight < 200 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${m.currentWeight}g / ${m.totalWeight}g</span></td>
+                    <td class="p-4"><span class="px-2 py-1 rounded-full text-xs font-semibold ${m.currentWeight < 200 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${safeText(m.currentWeight)}g / ${safeText(m.totalWeight)}g</span></td>
                     <td class="p-4">${Number(m.cost).toFixed(2)} €</td>
                     <td class="p-4 text-right space-x-3">
                         <button onclick="window.editMaterial('${safeText(m.id)}')" class="text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
@@ -841,15 +841,15 @@
                     </select>
                     <div>
                         <label class="text-xs text-slate-500">Stock actual (g)</label>
-                        <input id="em-current" type="number" value="${m.currentWeight}" class="w-full border rounded-md p-2">
+                        <input id="em-current" type="number" value="${safeText(m.currentWeight)}" class="w-full border rounded-md p-2">
                     </div>
                     <div>
                         <label class="text-xs text-slate-500">Peso total de la bobina (g)</label>
-                        <input id="em-total" type="number" value="${m.totalWeight}" class="w-full border rounded-md p-2">
+                        <input id="em-total" type="number" value="${safeText(m.totalWeight)}" class="w-full border rounded-md p-2">
                     </div>
                     <div>
                         <label class="text-xs text-slate-500">Coste de la bobina (€)</label>
-                        <input id="em-cost" type="number" step="0.01" value="${m.cost}" class="w-full border rounded-md p-2">
+                        <input id="em-cost" type="number" step="0.01" value="${safeText(m.cost)}" class="w-full border rounded-md p-2">
                     </div>
                 </div>
                 <div class="flex gap-2 mt-5">
@@ -904,7 +904,7 @@
                         ${['Máquina','Repuesto','Otros'].map(t => `<option value="${t}" ${e.type === t ? 'selected' : ''}>${t === 'Máquina' ? 'Impresora 3D' : t}</option>`).join('')}
                     </select>
                     <input id="ee-desc" value="${safeText(e.description)}" placeholder="Descripción" class="w-full border rounded-md p-2">
-                    <input id="ee-cost" type="number" step="0.01" value="${e.cost}" placeholder="Coste" class="w-full border rounded-md p-2">
+                    <input id="ee-cost" type="number" step="0.01" value="${safeText(e.cost)}" placeholder="Coste" class="w-full border rounded-md p-2">
                     <select id="ee-payment" class="w-full border rounded-md p-2 bg-white">
                         ${['Efectivo','Tarjeta'].map(p => `<option value="${p}" ${(e.paymentMethod || 'Efectivo') === p ? 'selected' : ''}>${p}</option>`).join('')}
                     </select>
@@ -959,13 +959,13 @@
                         ${s.isFromStock ? '<span class="inline-block bg-blue-100 text-blue-700 text-[10px] px-1.5 py-0.5 rounded mr-2 uppercase tracking-wide">Stock</span>' : ''}
                         ${safeText(s.projectName)}
                     </td>
-                    <td class="p-4">${s.gramsUsed}g <span class="text-xs text-slate-400 block">${safeText(m.name)} ${safeText(m.color)}</span></td>
-                    <td class="p-4">${s.hours || 0} h</td>
+                    <td class="p-4">${safeText(s.gramsUsed)}g <span class="text-xs text-slate-400 block">${safeText(m.name)} ${safeText(m.color)}</span></td>
+                    <td class="p-4">${safeText(s.hours || 0)} h</td>
                     <td class="p-4"><span class="text-xs text-slate-500">${safeText(s.paymentMethod || 'Efectivo')}</span></td>
                     <td class="p-4 font-semibold text-green-600">+${Number(s.price).toFixed(2)} € ${tipHtml}</td>
                     <td class="p-4 text-right space-x-3">
                         <button onclick="window.editSale('${s.id}')" class="text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
-                        <button onclick="window.deleteDocItem('sales', '${s.id}', '${s.materialId}', ${s.gramsUsed}, ${s.isFromStock || false}, '${s.productId || ''}')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-trash"></i></button>
+                        <button onclick="window.deleteDocItem('sales', '${s.id}', '${s.materialId}', ${safeText(s.gramsUsed)}, ${s.isFromStock || false}, '${s.productId || ''}')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
             `}).join('') || `<tr><td colspan="7" class="p-8 text-center text-slate-500">No hay ventas que coincidan con el filtro.</td></tr>`;
@@ -994,17 +994,17 @@
                     <input id="es-name" value="${safeText(s.projectName)}" placeholder="Proyecto o Cliente" class="w-full border rounded-md p-2">
                     <div>
                         <label class="text-xs text-slate-500">Material usado (g)</label>
-                        <input id="es-grams" type="number" value="${s.gramsUsed}" class="w-full border rounded-md p-2">
+                        <input id="es-grams" type="number" value="${safeText(s.gramsUsed)}" class="w-full border rounded-md p-2">
                     </div>
-                    <input id="es-hours" type="number" step="0.5" value="${s.hours || 0}" placeholder="Horas" class="w-full border rounded-md p-2">
+                    <input id="es-hours" type="number" step="0.5" value="${safeText(s.hours || 0)}" placeholder="Horas" class="w-full border rounded-md p-2">
                     <div class="flex gap-2">
                         <div class="flex-1">
                             <label class="text-xs text-slate-500">Cobrado (€)</label>
-                            <input id="es-price" type="number" step="0.01" value="${s.price}" class="w-full border rounded-md p-2">
+                            <input id="es-price" type="number" step="0.01" value="${safeText(s.price)}" class="w-full border rounded-md p-2">
                         </div>
                         <div class="flex-1">
                             <label class="text-xs text-slate-500">Propina (€)</label>
-                            <input id="es-tip" type="number" step="0.01" value="${s.tip || 0}" class="w-full border rounded-md p-2">
+                            <input id="es-tip" type="number" step="0.01" value="${safeText(s.tip || 0)}" class="w-full border rounded-md p-2">
                         </div>
                     </div>
                     <select id="es-payment" class="w-full border rounded-md p-2 bg-white">
@@ -1090,8 +1090,8 @@
                         </div>
                     </div>
                     <div class="text-sm text-slate-500 mb-4 flex-grow">
-                        <p><i class="fa-solid fa-weight-hanging w-4"></i> ${p.weight}g (${safeText(m ? m.color : '?')})</p>
-                        <p><i class="fa-regular fa-clock w-4"></i> ${p.hours || 0}h de impresión</p>
+                        <p><i class="fa-solid fa-weight-hanging w-4"></i> ${safeText(p.weight)}g (${safeText(m ? m.color : '?')})</p>
+                        <p><i class="fa-regular fa-clock w-4"></i> ${safeText(p.hours || 0)}h de impresión</p>
                         <p><i class="fa-solid fa-coins w-4"></i> Filamento aproximado: <span class="text-red-500">${matCost.toFixed(2)}€</span></p>
                         <p><i class="fa-solid fa-tag w-4"></i> PVP: <span class="text-green-600 font-bold">${Number(p.price).toFixed(2)}€</span></p>
                         <div class="mt-2 pt-2 border-t border-slate-100">
@@ -1125,12 +1125,12 @@
                 <div class="space-y-3">
                     <input id="ep-name" value="${safeText(p.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
                     <select id="ep-material" class="w-full border rounded-md p-2 bg-white">${options}</select>
-                    <input id="ep-weight" type="number" value="${p.weight}" placeholder="Peso pieza (g)" class="w-full border rounded-md p-2">
-                    <input id="ep-hours" type="number" step="0.5" value="${p.hours || 0}" placeholder="Horas" class="w-full border rounded-md p-2">
-                    <input id="ep-price" type="number" step="0.01" value="${p.price}" placeholder="PVP" class="w-full border rounded-md p-2">
+                    <input id="ep-weight" type="number" value="${safeText(p.weight)}" placeholder="Peso pieza (g)" class="w-full border rounded-md p-2">
+                    <input id="ep-hours" type="number" step="0.5" value="${safeText(p.hours || 0)}" placeholder="Horas" class="w-full border rounded-md p-2">
+                    <input id="ep-price" type="number" step="0.01" value="${safeText(p.price)}" placeholder="PVP" class="w-full border rounded-md p-2">
                     <div>
                         <label class="text-xs text-slate-500">Stock actual (unidades)</label>
-                        <input id="ep-stock" type="number" value="${p.stock || 0}" class="w-full border rounded-md p-2">
+                        <input id="ep-stock" type="number" value="${safeText(p.stock || 0)}" class="w-full border rounded-md p-2">
                     </div>
                 </div>
                 <div class="flex gap-2 mt-5">
@@ -1455,7 +1455,7 @@
                 const p = (m.currentWeight / m.totalWeight) * 100;
                 return `
                 <div class="space-y-2">
-                    <div class="flex justify-between text-sm"><span class="font-medium">${safeText(m.name)} (${safeText(m.color)})</span><span class="${p < 20 ? 'text-red-500 font-bold' : 'text-slate-500'}">${m.currentWeight}g</span></div>
+                    <div class="flex justify-between text-sm"><span class="font-medium">${safeText(m.name)} (${safeText(m.color)})</span><span class="${p < 20 ? 'text-red-500 font-bold' : 'text-slate-500'}">${safeText(m.currentWeight)}g</span></div>
                     <div class="w-full bg-slate-200 rounded-full h-2">
                         <div class="h-2 rounded-full transition-all ${p < 20 ? 'bg-red-500' : p < 50 ? 'bg-orange-400' : 'bg-indigo-500'}" style="width: ${p}%"></div>
                     </div>
@@ -1574,11 +1574,11 @@
                     <div class="flex gap-2">
                         <div class="flex-1">
                             <label class="text-xs text-slate-500">Precio Total (€)</label>
-                            <input id="eo-price" type="number" step="0.01" value="${o.price}" class="w-full border rounded-md p-2">
+                            <input id="eo-price" type="number" step="0.01" value="${safeText(o.price)}" class="w-full border rounded-md p-2">
                         </div>
                         <div class="flex-1">
                             <label class="text-xs text-slate-500">Cobrado (€)</label>
-                            <input id="eo-paid" type="number" step="0.01" value="${o.amountPaid}" class="w-full border rounded-md p-2">
+                            <input id="eo-paid" type="number" step="0.01" value="${safeText(o.amountPaid)}" class="w-full border rounded-md p-2">
                         </div>
                     </div>
                     <select id="eo-payment" class="w-full border rounded-md p-2 bg-white">
@@ -1673,7 +1673,7 @@
             return `<div class="pj-filament-row grid grid-cols-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_110px_32px] gap-2 items-center bg-white rounded-md border border-slate-200 p-2">
                 <select class="pj-filament-material border rounded-md p-2 bg-white text-sm"><option value="">Sin bobina asociada</option></select>
                 <input class="pj-filament-color border rounded-md p-2 text-sm" type="text" maxlength="40" value="${safeText(item.color || '')}" placeholder="Color / material libre">
-                <div class="relative"><input class="pj-filament-grams w-full border rounded-md p-2 pr-7 text-sm" type="number" min="0.1" step="0.1" value="${item.estimatedGrams ?? ''}" placeholder="gramos" aria-label="Gramos estimados de este filamento"><span class="absolute right-2 top-2.5 text-xs text-slate-400">g</span></div>
+                <div class="relative"><input class="pj-filament-grams w-full border rounded-md p-2 pr-7 text-sm" type="number" min="0.1" step="0.1" value="${safeText(item.estimatedGrams ?? '')}" placeholder="gramos" aria-label="Gramos estimados de este filamento"><span class="absolute right-2 top-2.5 text-xs text-slate-400">g</span></div>
                 <button type="button" class="pj-remove-filament text-slate-400 hover:text-red-600 p-2" title="Quitar filamento" aria-label="Quitar filamento"><i class="fa-solid fa-xmark"></i></button>
             </div>`;
         }
@@ -1873,8 +1873,8 @@
                 <div class="space-y-3">
                     <div><label class="block text-xs text-slate-500 mb-1">Nombre de la placa</label><input id="epj-name" maxlength="100" value="${safeText(j.name)}" class="w-full border rounded-md p-2"></div>
                     <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Impresora</label><input id="epj-printer" maxlength="60" value="${safeText(j.printer)}" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Estado</label><select id="epj-status" class="w-full border rounded-md p-2 bg-white">${['En cola','Imprimiendo','Terminada','Parcial','Fallida'].map(s => `<option value="${s}" ${(focusResult ? (s === 'Terminada') : (j.status === s)) ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
-                    <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Gramos reales de toda la placa</label><input id="epj-grams" type="number" min="0" step="0.1" value="${j.actualGrams ?? ''}" placeholder="g" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Tiempo real de máquina</label><div class="grid grid-cols-2 gap-1"><input id="epj-hours" type="number" min="0" step="1" value="${actual.h}" placeholder="h" class="w-full border rounded-md p-2"><input id="epj-minutes" type="number" min="0" max="59" step="1" value="${actual.m}" placeholder="min" class="w-full border rounded-md p-2"></div></div></div>
-                    <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Preparación / retirada (min)</label><input id="epj-setup" type="number" min="0" step="1" value="${j.setupMinutes ?? ''}" placeholder="Tiempo humano" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Pintura / montaje / acabado (min)</label><input id="epj-finish" type="number" min="0" step="1" value="${j.finishMinutes ?? ''}" placeholder="Tiempo humano" class="w-full border rounded-md p-2"></div></div>
+                    <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Gramos reales de toda la placa</label><input id="epj-grams" type="number" min="0" step="0.1" value="${safeText(j.actualGrams ?? '')}" placeholder="g" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Tiempo real de máquina</label><div class="grid grid-cols-2 gap-1"><input id="epj-hours" type="number" min="0" step="1" value="${safeText(actual.h)}" placeholder="h" class="w-full border rounded-md p-2"><input id="epj-minutes" type="number" min="0" max="59" step="1" value="${safeText(actual.m)}" placeholder="min" class="w-full border rounded-md p-2"></div></div></div>
+                    <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Preparación / retirada (min)</label><input id="epj-setup" type="number" min="0" step="1" value="${safeText(j.setupMinutes ?? '')}" placeholder="Tiempo humano" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Pintura / montaje / acabado (min)</label><input id="epj-finish" type="number" min="0" step="1" value="${safeText(j.finishMinutes ?? '')}" placeholder="Tiempo humano" class="w-full border rounded-md p-2"></div></div>
                     <div><label class="block text-xs text-slate-500 mb-1">Incidencias / observaciones</label><textarea id="epj-result-notes" rows="2" maxlength="500" class="w-full border rounded-md p-2" placeholder="Fallo de adhesión, cambio de filamento, pieza parcial…">${safeText(j.resultNotes || '')}</textarea></div>
                 </div>
                 <div class="flex gap-2 mt-5"><button onclick="window.closeModal()" class="flex-1 border rounded-md py-2 text-slate-600">Cancelar</button><button onclick="window.savePrintJob('${j.id}')" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md py-2">Guardar resultado</button></div>
