@@ -1989,6 +1989,7 @@
                 resultNotes: document.getElementById('epj-result-notes').value.trim(),
                 updatedAt: now
             };
+            if (status === 'En cola') patch.startedAt = null;
             if (status === 'Imprimiendo' && !j.startedAt) patch.startedAt = now;
             if (['Terminada','Parcial','Fallida'].includes(status) && !j.completedAt) patch.completedAt = now;
             if (['En cola','Imprimiendo'].includes(status)) patch.completedAt = null;
