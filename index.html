@@ -1778,10 +1778,12 @@
                         Number.isFinite(Number(snapshotWeightRaw)) && Number(snapshotWeightRaw) > 0;
                     return livePrice || (snapshotValid ? { spoolCost: Number(snapshotCostRaw), totalWeight: Number(snapshotWeightRaw) } : null);
                 });
-                const productionRecipeValid = productionRecipe.length > 0 && productionRecipe.every((item, index) => {
+                const hasProductionRecipe = productionRecipe.length > 0;
+                const productionRecipeValid = hasProductionRecipe && productionRecipe.every((item, index) => {
                     const gramsPerUnit = Number(item.gramsPerUnit);
                     return productionRecipePrices[index] && Number.isFinite(gramsPerUnit) && gramsPerUnit > 0;
                 });
+                const hasUnpricedProductionRecipe = hasProductionRecipe && !productionRecipeValid;
                 const matCostFromProductionRecipe = productionRecipeValid
                     ? productionRecipe.reduce((sum, item, index) => sum + Number(item.gramsPerUnit) * productionRecipePrices[index].spoolCost / productionRecipePrices[index].totalWeight, 0)
                     : null;
@@ -1793,8 +1795,8 @@
                     : 0;
                 const productionReferenceCost = m ? Number(m.referenceCost ?? m.cost ?? 0) : 0;
                 const legacyMaterialCost = (m && m.totalWeight > 0 && Number.isFinite(productionReferenceCost)) ? (productionReferenceCost / m.totalWeight) * p.weight : 0;
-                const matCost = productionRecipeValid ? matCostFromProductionRecipe : legacyMaterialCost;
-                const profit = p.price - matCost;
+                const matCost = productionRecipeValid ? matCostFromProductionRecipe : (hasUnpricedProductionRecipe ? null : legacyMaterialCost);
+                const profit = matCost === null ? null : Number(p.price) - matCost;
                 const currentStock = Number(p.stock || 0);
 
                 return `
@@ -1810,11 +1812,11 @@
                     <div class="text-sm text-slate-500 mb-4 flex-grow">
                         <p><i class="fa-solid fa-weight-hanging w-4"></i> ${productionRecipeValid ? 'Receta: ' + safeText(productionRecipeText) + ' · ' + productionRecipeTotalGrams.toFixed(1) + ' g' : safeText(p.weight) + 'g (' + safeText(m ? m.color : '?') + ')'}</p>
                         <p><i class="fa-regular fa-clock w-4"></i> ${safeText(p.hours || 0)}h de impresión</p>
-                        <p><i class="fa-solid fa-coins w-4"></i> Material aproximado: <span class="text-red-500">${matCost.toFixed(2)}€</span></p>
+                        <p><i class="fa-solid fa-coins w-4"></i> Material aproximado: <span class="${matCost === null ? 'text-amber-700 font-semibold' : 'text-red-500'}">${matCost === null ? 'Pendiente de revisar bobinas' : matCost.toFixed(2) + ' €'}</span></p>
                         <p><i class="fa-solid fa-tag w-4"></i> PVP: <span class="text-green-600 font-bold">${Number(p.price).toFixed(2)}€</span></p>
                         <div class="mt-2 pt-2 border-t border-slate-100">
                             <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">Diferencia tras filamento (sin máquina ni trabajo)</span>
-                            <p class="text-lg font-bold text-indigo-600">${profit >= 0 ? '+' : ''}${profit.toFixed(2)}€</p>
+                            <p class="text-lg font-bold text-indigo-600">${profit === null ? 'Pendiente de coste de material' : (profit >= 0 ? '+' : '') + profit.toFixed(2) + ' €'}</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-3 gap-2 mt-auto">
@@ -3418,11 +3420,12 @@
 
                     // Todas las lecturas y validaciones se completan antes de escribir.
                     updatedMaterialRows.forEach(row => transaction.update(row.ref, { currentWeight: row.newWeight }));
-                    const productPatch = { stock: productStock + units };
-                    if (productionRecipeHasValidCosts) {
-                        productPatch.productionRecipe = productionRecipe;
-                        productPatch.productionRecipeSourceJobId = id;
-                    }
+                    const productPatch = {
+                        stock: productStock + units,
+                        productionRecipe,
+                        productionRecipeSourceJobId: id,
+                        productionRecipeCostStatus: productionRecipeHasValidCosts ? 'valid' : 'missing_reference_cost'
+                    };
                     transaction.update(productRef, productPatch);
                     transaction.update(jobRef, {
                         stockPostedAt: now,
