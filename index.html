@@ -784,7 +784,7 @@
 
                 <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
                     <h3 class="text-base font-bold text-slate-800 mb-3"><i class="fa-solid fa-chart-column text-slate-500 mr-2"></i>Cobros y gastos registrados · Últimos 6 meses</h3>
-                    <p class="text-xs text-slate-500 mb-4">Los pedidos se asignan a la fecha del pedido, no a cada fecha de pago. Las fichas de bobinas no guardan fecha de compra.</p>
+                    <p class="text-xs text-slate-500 mb-4">Los cobros con historial se asignan a su fecha real. Los pedidos antiguos sin desglose se asignan a la fecha del pedido. Las fichas de bobinas no guardan fecha de compra.</p>
                     <div id="dashboard-monthly" class="space-y-3"></div>
                     <div class="flex gap-4 mt-4 text-xs text-slate-500">
                         <span><span class="inline-block w-3 h-3 rounded-sm bg-indigo-500 align-middle mr-1"></span>Cobros</span>
@@ -2822,10 +2822,44 @@
                     <button onclick="window.deleteDocItem('ideas', '${i.id}')" class="absolute top-4 right-4 text-yellow-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-xmark"></i></button>
                     <h4 class="font-bold text-yellow-800 text-lg pr-6 mb-2">${safeText(i.title)}</h4>
                     <p class="text-sm text-yellow-700 mb-4 whitespace-pre-wrap flex-grow">${safeText(i.description)}</p>
-                    ${safeExternalUrl(i.link) ? `<a href="${safeText(safeExternalUrl(i.link))}" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 hover:underline mt-auto inline-block truncate"><i class="fa-solid fa-link mr-1"></i>${safeText(i.link)}</a>` : ''}
+                    ${safeExternalUrl(i.link) ? `<a href="${safeText(safeExternalUrl(i.link))}" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 hover:underline mt-auto inline-block truncate mb-3"><i class="fa-solid fa-link mr-1"></i>${safeText(i.link)}</a>` : ''}
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <button type="button" class="text-xs font-semibold px-3 py-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50" data-idea-action="product" data-idea-id="${safeText(i.id)}"><i class="fa-solid fa-box-open mr-1"></i>Crear producto</button>
+                        <button type="button" class="text-xs font-semibold px-3 py-2 rounded-md bg-indigo-600 text-white hover:bg-indigo-700" data-idea-action="production" data-idea-id="${safeText(i.id)}"><i class="fa-solid fa-print mr-1"></i>Preparar placa</button>
+                    </div>
                 </div>
             `).join('') || `<div class="col-span-full p-8 text-center text-slate-500 border-2 border-dashed rounded-xl">No hay ideas registradas. ¡Anota tu próxima inspiración!</div>`;
         }
+
+        document.getElementById('ideas-cards')?.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-idea-action]');
+            if (!button) return;
+            const idea = ideas.find(item => item.id === button.dataset.ideaId);
+            if (!idea) return;
+            if (button.dataset.ideaAction === 'product') {
+                window.switchTab('catalog');
+                const name = document.getElementById('prod-name');
+                if (name) {
+                    name.value = idea.title || '';
+                    name.focus({ preventScroll: true });
+                    name.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                return;
+            }
+            if (button.dataset.ideaAction === 'production') {
+                window.switchTab('production');
+                const name = document.getElementById('pj-name');
+                const product = document.getElementById('pj-product');
+                const notes = document.getElementById('pj-notes');
+                if (name) {
+                    name.value = idea.title || '';
+                    name.focus({ preventScroll: true });
+                    name.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                if (product && !product.value) product.value = idea.title || '';
+                if (notes && !notes.value) notes.value = idea.description || '';
+            }
+        });
 
         document.getElementById('form-idea')?.addEventListener('submit', async (e) => {
             e.preventDefault();
