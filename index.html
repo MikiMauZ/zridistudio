@@ -253,6 +253,7 @@
         @media (max-width: 900px) {
             #app-view > nav.zri-sidebar {
                 position: sticky;
+                top: 0;
                 inset: auto;
                 width: 100%;
                 height: auto;
@@ -318,7 +319,7 @@
             }
         }
 
-        #app-view > main { max-width: 1440px; padding-top: 2rem; }
+        #app-view > main { max-width: 1440px; }
         .view-section > h2 {
             color: var(--zri-heading) !important;
             font-size: 1.65rem !important;
@@ -498,6 +499,13 @@
         .toast.success { border-left-color: #91A889; }
         .toast.error { border-left-color: #D58D7C; }
         #sync-banner { background: var(--zri-earth); color: #fff; }
+
+        @media (max-width: 480px) {
+            .zri-sidebar-brand { padding-right: 88px; }
+            .zri-sidebar .brand-lockup .brand-tagline { display: none; }
+            .zri-sidebar .brand-lockup .brand-name { font-size: .84rem; letter-spacing: .1em; }
+            .zri-brand-mark { width: 32px; height: 32px; flex-basis: 32px; }
+        }
 
         @media (max-width: 640px) {
             #app-view > nav .flex.items-center.space-x-3 { padding-top: .2rem; }
