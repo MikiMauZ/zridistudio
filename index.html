@@ -220,6 +220,47 @@
         .view-section .divide-y > :not([hidden]) ~ :not([hidden]),
         .view-section .border-b, .view-section .border-t { border-color: var(--zri-line) !important; }
 
+        /* Capas globales: deben salir del flujo de la página y cubrir la ventana. */
+        #modal-overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+            padding: 1rem;
+            overflow-y: auto;
+        }
+        #modal-overlay.hidden { display: none !important; }
+        #modal-content {
+            width: 100%;
+            max-width: 28rem;
+            max-height: calc(100vh - 2rem);
+            overflow-y: auto;
+            margin: auto;
+        }
+        #notification-container {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 70;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            pointer-events: none;
+        }
+        #notification-container .toast { pointer-events: auto; }
+        #sync-banner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 80;
+            text-align: center;
+            font-size: .8rem;
+            padding: 6px;
+        }
+
         /* Acceso, avisos y ventanas. */
         #auth-view {
             background: radial-gradient(ellipse at 50% 0%, #EEE6D7 0%, var(--zri-paper) 58%) !important;
