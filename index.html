@@ -1767,14 +1767,23 @@
             document.getElementById('catalog-cards').innerHTML = filtered.map(p => {
                 const m = materials.find(x => x.id === p.materialId);
                 const productionRecipe = Array.isArray(p.productionRecipe) ? p.productionRecipe : [];
-                const productionRecipeValid = productionRecipe.length > 0 && productionRecipe.every(item => {
-                    const referenceCost = Number(item.referenceCost);
-                    const totalWeight = Number(item.totalWeight);
+                const productionRecipePrices = productionRecipe.map(item => {
+                    const liveMaterial = materials.find(material => material.id === item.materialId);
+                    const livePrice = liveMaterial ? materialPriceDetails(liveMaterial) : null;
+                    const snapshotCostRaw = item.referenceCost;
+                    const snapshotWeightRaw = item.totalWeight;
+                    const snapshotValid = snapshotCostRaw !== null && snapshotCostRaw !== undefined && String(snapshotCostRaw).trim() !== '' &&
+                        snapshotWeightRaw !== null && snapshotWeightRaw !== undefined && String(snapshotWeightRaw).trim() !== '' &&
+                        Number.isFinite(Number(snapshotCostRaw)) && Number(snapshotCostRaw) >= 0 &&
+                        Number.isFinite(Number(snapshotWeightRaw)) && Number(snapshotWeightRaw) > 0;
+                    return livePrice || (snapshotValid ? { spoolCost: Number(snapshotCostRaw), totalWeight: Number(snapshotWeightRaw) } : null);
+                });
+                const productionRecipeValid = productionRecipe.length > 0 && productionRecipe.every((item, index) => {
                     const gramsPerUnit = Number(item.gramsPerUnit);
-                    return Number.isFinite(referenceCost) && referenceCost >= 0 && Number.isFinite(totalWeight) && totalWeight > 0 && Number.isFinite(gramsPerUnit) && gramsPerUnit > 0;
+                    return productionRecipePrices[index] && Number.isFinite(gramsPerUnit) && gramsPerUnit > 0;
                 });
                 const matCostFromProductionRecipe = productionRecipeValid
-                    ? productionRecipe.reduce((sum, item) => sum + Number(item.gramsPerUnit) * Number(item.referenceCost) / Number(item.totalWeight), 0)
+                    ? productionRecipe.reduce((sum, item, index) => sum + Number(item.gramsPerUnit) * productionRecipePrices[index].spoolCost / productionRecipePrices[index].totalWeight, 0)
                     : null;
                 const productionRecipeText = productionRecipeValid
                     ? productionRecipe.map(item => (item.name || item.color || 'Filamento') + ' ' + Number(item.gramsPerUnit).toFixed(1) + ' g').join(' / ')
@@ -1809,7 +1818,7 @@
                         </div>
                     </div>
                     <div class="grid grid-cols-3 gap-2 mt-auto">
-                        <button onclick="window.fabricateProduct('${p.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded font-medium text-sm transition-colors">
+                        <button onclick="window.fabricateProduct('${p.id}')" title="Fabricar una unidad: descuenta la receta completa del producto" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded font-medium text-sm transition-colors">
                             <i class="fa-solid fa-hammer"></i>
                         </button>
                         <button onclick="window.openSellModal('${p.id}')" class="col-span-2 bg-green-100 hover:bg-green-200 text-green-700 py-2 rounded font-medium text-sm transition-colors ${currentStock < 1 ? 'opacity-50 cursor-not-allowed' : ''}" ${currentStock < 1 ? 'disabled' : ''}>
@@ -1831,7 +1840,7 @@
             const options = materials.map(m => `<option value="${safeText(m.id)}" ${m.id === p.materialId ? 'selected' : ''}>${safeText(m.name)} (${safeText(m.color)})</option>`).join('');
             openModal(`
                 <h3 class="text-lg font-bold mb-4">Editar producto</h3>
-                <p class="text-xs text-slate-500 mb-3">Si hay unidades en stock o ventas antiguas asociadas, no cambies la bobina, los gramos ni las horas de fabricación. Para una receta nueva, crea otro producto. Los cambios de nombre también se limitan cuando hay ventas antiguas sin identificador de producto.</p>
+                <p class="text-xs text-slate-500 mb-3">Si hay unidades en stock, ventas antiguas o placas de Producción vinculadas, no cambies la bobina, los gramos ni las horas de fabricación. Si el producto tiene una receta multicolor registrada por Producción, esa mezcla se utiliza para calcular el coste y fabricar unidades. Para una receta nueva, crea otro producto.</p>
                 <div class="space-y-3">
                     <input id="ep-name" value="${safeText(p.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
                     <select id="ep-material" class="w-full border rounded-md p-2 bg-white">${options}</select>
@@ -1923,7 +1932,9 @@
         // ---------- ACCIONES COMPARTIDAS ----------
         window.deleteDocItem = async (col, id, matId = null, grams = 0, isFromStock = false, prodId = null) => {
             if (col === 'materials') {
-                const usedByProducts = products.some(item => item.materialId === id);
+                const usedByProducts = products.some(item => item.materialId === id ||
+                    (Array.isArray(item.productionRecipe) && item.productionRecipe.some(recipe => recipe.materialId === id))
+                );
                 const usedBySales = sales.some(item => item.materialId === id);
                 const usedByPrintJobs = printJobs.some(job =>
                     job.materialId === id || (Array.isArray(job.materialsUsed) && job.materialsUsed.some(entry => entry.materialId === id))
@@ -2320,11 +2331,23 @@
                 detail: 'Venta registrada · ' + dashboardEuro(Number(item.price || 0) + Number(item.tip || 0)),
                 icon: 'fa-receipt', tab: 'sales', target: 'search-sales', value: item.projectName || ''
             }));
-            orders.forEach(item => entries.push({
-                date: item.date, title: item.clientName || 'Pedido',
-                detail: 'Pedido · ' + (item.status || 'Sin estado') + ' · ' + dashboardEuro(item.price),
-                icon: 'fa-clipboard-list', tab: 'orders', target: 'search-orders', value: item.clientName || ''
-            }));
+            orders.forEach(item => {
+                entries.push({
+                    date: item.date, title: item.clientName || 'Pedido',
+                    detail: 'Pedido · ' + (item.status || 'Sin estado') + ' · ' + dashboardEuro(item.price),
+                    icon: 'fa-clipboard-list', tab: 'orders', target: 'search-orders', value: item.clientName || ''
+                });
+                (Array.isArray(item.paymentHistory) ? item.paymentHistory : []).filter(payment => !payment.legacy).forEach(payment => {
+                    const isAdjustment = payment.type === 'adjustment';
+                    const amount = isAdjustment ? Number(payment.delta || 0) : Number(payment.amount || 0);
+                    entries.push({
+                        date: payment.date || payment.recordedAt,
+                        title: (isAdjustment ? 'Ajuste de cobro · ' : 'Cobro recibido · ') + (item.clientName || 'Pedido'),
+                        detail: (isAdjustment ? 'Ajuste' : 'Pago') + ' · ' + (amount > 0 ? '+' : '') + dashboardEuro(amount),
+                        icon: 'fa-wallet', tab: 'orders', target: 'search-orders', value: item.clientName || ''
+                    });
+                });
+            });
             expenses.forEach(item => entries.push({
                 date: item.date, title: item.description || 'Gasto',
                 detail: 'Gasto registrado · ' + dashboardEuro(item.cost),
@@ -2472,7 +2495,15 @@
             }
             const stats = months.map(mo => {
                 const revS = sales.filter(s => (s.date || '').startsWith(mo.key)).reduce((a, s) => a + Number(s.price || 0) + Number(s.tip || 0), 0);
-                const revO = orders.filter(o => (o.date || '').startsWith(mo.key)).reduce((a, o) => a + Number(o.amountPaid || 0), 0);
+                const revO = orders.reduce((sum, order) => {
+                    const history = Array.isArray(order.paymentHistory) ? order.paymentHistory : [];
+                    if (history.length) {
+                        return sum + history.filter(payment => (payment.date || '').startsWith(mo.key)).reduce((paymentSum, payment) => {
+                            return paymentSum + (payment.type === 'adjustment' ? Number(payment.delta || 0) : Number(payment.amount || 0));
+                        }, 0);
+                    }
+                    return sum + ((order.date || '').startsWith(mo.key) ? Number(order.amountPaid || 0) : 0);
+                }, 0);
                 const revenue = revS + revO;
                 const expense = expenses.filter(e => (e.date || '').startsWith(mo.key)).reduce((a, e) => a + Number(e.cost || 0), 0);
                 return { ...mo, revenue, expense };
@@ -3242,7 +3273,7 @@
                     <label for="pjs-units" class="block text-xs font-medium text-slate-500">Unidades buenas que entran al stock</label>
                     <input id="pjs-units" type="number" min="1" max="${Number(job.units || 1)}" step="1" value="${Number(job.units || 1)}" class="w-full border rounded-md p-2">
                 </div>
-                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">Esta operación descuenta el material de las bobinas asociadas y suma las unidades al Catálogo una sola vez. No crea una venta. ${job.actualGrams != null ? 'Como el consumo real solo está registrado en total, se repartirá entre los colores según la proporción estimada de OrcaSlicer.' : 'Se utilizarán los gramos estimados guardados en la placa.'}</p>
+                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">Esta operación descuenta el material de las bobinas asociadas y suma las unidades al Catálogo una sola vez. No crea una venta. No uses después «Fabricar» en el Catálogo para estas mismas unidades. ${job.actualGrams != null ? 'Como el consumo real solo está registrado en total, se repartirá entre los colores según la proporción estimada de OrcaSlicer.' : 'Se utilizarán los gramos estimados guardados en la placa.'}</p>
                 <div class="flex gap-2 mt-5">
                     <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2">Cancelar</button>
                     <button id="pjs-confirm" onclick="window.confirmPostPrintJobToStock('${id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md py-2">Confirmar incorporación</button>
@@ -3323,8 +3354,10 @@
                     const productStock = Number(liveProduct.stock || 0);
                     if (!Number.isInteger(productStock) || productStock < 0) throw new Error('El stock actual del producto no es válido.');
                     const productionRecipe = materialSnapshots.map(({ row, data }) => {
-                        const totalWeight = Number(data.totalWeight);
-                        const referenceCost = Number(data.referenceCost ?? data.cost);
+                        const totalWeightRaw = data.totalWeight;
+                        const referenceCostRaw = data.referenceCost ?? data.cost;
+                        const totalWeight = totalWeightRaw === null || totalWeightRaw === undefined || String(totalWeightRaw).trim() === '' ? NaN : Number(totalWeightRaw);
+                        const referenceCost = referenceCostRaw === null || referenceCostRaw === undefined || String(referenceCostRaw).trim() === '' ? NaN : Number(referenceCostRaw);
                         return {
                             materialId: row.materialId,
                             name: String(data.name || ''),
