@@ -1892,7 +1892,7 @@
                     hours !== Number(currentProduct.hours || 0)
                 );
                 if ((hasStock || historicalSales.length > 0 || historicalProduction.length > 0) && recipeChanged) {
-                    showToast('Este producto tiene stock o ventas antiguas. No cambies bobina, gramos u horas; crea otro producto para una receta nueva.', 'error');
+                    showToast('Este producto tiene stock, ventas o producción vinculada. No cambies bobina, gramos u horas; crea otro producto para una receta nueva.', 'error');
                     return;
                 }
                 const hasLegacyNameSales = historicalSales.some(item => !item.productId);
