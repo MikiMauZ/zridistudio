@@ -3187,6 +3187,141 @@
             } catch (err) { console.error(err); showToast('No se pudo guardar: ' + err.message, 'error'); }
         };
 
+        window.openPostPrintJobToStock = function(id) {
+            const job = printJobs.find(item => item.id === id);
+            if (!job) return showToast('No se encuentra la placa de producción.', 'error');
+            if (!['Terminada','Parcial'].includes(job.status)) return showToast('Solo puedes incorporar placas terminadas o parciales al stock.', 'error');
+            if (!job.productId) return showToast('Vincula primero esta placa a un producto del Catálogo.', 'error');
+            if (job.stockPostedAt) return showToast('Esta placa ya se incorporó al stock.', 'error');
+            const product = products.find(item => item.id === job.productId);
+            if (!product) return showToast('El producto vinculado ya no existe en el Catálogo.', 'error');
+            const gramsLabel = job.actualGrams != null
+                ? Number(job.actualGrams).toFixed(1) + ' g reales'
+                : Number(job.estimatedGrams || 0).toFixed(1) + ' g estimados de OrcaSlicer';
+            openModal(`
+                <h3 class="text-lg font-bold mb-1">Incorporar producción al stock</h3>
+                <p class="text-sm text-slate-500 mb-4">${safeText(job.name)} · ${safeText(product.name)}</p>
+                <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 mb-4 text-sm">
+                    <div class="flex justify-between gap-3"><span class="text-slate-500">Consumo que se descontará</span><strong>${gramsLabel}</strong></div>
+                    <div class="flex justify-between gap-3 mt-1"><span class="text-slate-500">Unidades previstas en placa</span><strong>${Number(job.units || 1)}</strong></div>
+                </div>
+                <div class="space-y-2 mb-4">
+                    <label for="pjs-units" class="block text-xs font-medium text-slate-500">Unidades buenas que entran al stock</label>
+                    <input id="pjs-units" type="number" min="1" max="${Number(job.units || 1)}" step="1" value="${Number(job.units || 1)}" class="w-full border rounded-md p-2">
+                </div>
+                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">Esta operación descuenta el material de las bobinas asociadas y suma las unidades al Catálogo una sola vez. No crea una venta. ${job.actualGrams != null ? 'Como el consumo real solo está registrado en total, se repartirá entre los colores según la proporción estimada de OrcaSlicer.' : 'Se utilizarán los gramos estimados guardados en la placa.'}</p>
+                <div class="flex gap-2 mt-5">
+                    <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2">Cancelar</button>
+                    <button id="pjs-confirm" onclick="window.confirmPostPrintJobToStock('${id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md py-2">Confirmar incorporación</button>
+                </div>
+            `);
+        };
+
+        window.confirmPostPrintJobToStock = async function(id) {
+            const units = Number(document.getElementById('pjs-units')?.value);
+            const jobPreview = printJobs.find(item => item.id === id);
+            if (!jobPreview) return showToast('No se encuentra la placa.', 'error');
+            const plannedUnits = Number(jobPreview.units || 1);
+            if (!Number.isInteger(units) || units < 1 || units > plannedUnits) {
+                showToast('Introduce un número entero de unidades buenas entre 1 y ' + plannedUnits + '.', 'error');
+                return;
+            }
+            if (!CURRENT_USER_ID) return;
+            const button = document.getElementById('pjs-confirm');
+            if (button) button.disabled = true;
+
+            const jobRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'printJobs', id);
+            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', jobPreview.productId);
+            const now = new Date().toISOString();
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const [jobSnap, productSnap] = await Promise.all([
+                        transaction.get(jobRef),
+                        transaction.get(productRef)
+                    ]);
+                    if (!jobSnap.exists()) throw new Error('La placa ya no existe.');
+                    if (!productSnap.exists()) throw new Error('El producto del Catálogo ya no existe.');
+                    const liveJob = jobSnap.data();
+                    const liveProduct = productSnap.data();
+                    if (liveJob.stockPostedAt) throw new Error('Esta placa ya se incorporó al stock. No se ha repetido el movimiento.');
+                    if (!['Terminada','Parcial'].includes(liveJob.status)) throw new Error('La placa debe estar terminada o parcial para incorporarla.');
+                    if (!liveJob.productId || liveJob.productId !== jobPreview.productId) throw new Error('El producto vinculado ha cambiado. Actualiza la pantalla y vuelve a intentarlo.');
+                    const liveUnits = Number(liveJob.units || 1);
+                    if (!Number.isInteger(units) || units < 1 || units > liveUnits) throw new Error('Las unidades buenas no pueden superar las previstas en la placa.');
+
+                    const entries = Array.isArray(liveJob.materialsUsed) && liveJob.materialsUsed.length
+                        ? liveJob.materialsUsed
+                        : (liveJob.materialId || liveJob.materialName
+                            ? [{ materialId: liveJob.materialId, materialName: liveJob.materialName, color: liveJob.color, estimatedGrams: liveJob.estimatedGrams }]
+                            : []);
+                    if (!entries.length) throw new Error('La placa no tiene líneas de filamento para descontar.');
+                    const estimatedTotal = entries.reduce((sum, entry) => {
+                        const grams = Number(entry.estimatedGrams || 0);
+                        return sum + (Number.isFinite(grams) && grams > 0 ? grams : 0);
+                    }, 0);
+                    if (!Number.isFinite(estimatedTotal) || estimatedTotal <= 0) throw new Error('Los gramos estimados de la placa no son válidos.');
+
+                    const hasActualGrams = liveJob.actualGrams !== null && liveJob.actualGrams !== undefined;
+                    const totalToConsume = hasActualGrams ? Number(liveJob.actualGrams) : estimatedTotal;
+                    if (!Number.isFinite(totalToConsume) || totalToConsume <= 0) throw new Error('El consumo total real/estimado debe ser mayor que cero antes de incorporar stock.');
+
+                    const consumptionByMaterial = new Map();
+                    entries.forEach(entry => {
+                        const materialId = String(entry.materialId || '');
+                        const slicerGrams = Number(entry.estimatedGrams || 0);
+                        if (!materialId) throw new Error('Hay una línea de filamento sin bobina asociada. No se ha modificado ningún stock.');
+                        if (!Number.isFinite(slicerGrams) || slicerGrams <= 0) throw new Error('Hay gramos de filamento inválidos en la placa.');
+                        const allocatedGrams = slicerGrams * (hasActualGrams ? totalToConsume / estimatedTotal : 1);
+                        consumptionByMaterial.set(materialId, (consumptionByMaterial.get(materialId) || 0) + allocatedGrams);
+                    });
+
+                    const materialRows = [...consumptionByMaterial.entries()].map(([materialId, grams]) => ({
+                        materialId,
+                        grams,
+                        ref: doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', materialId)
+                    }));
+                    const materialSnapshots = [];
+                    for (const row of materialRows) {
+                        const snapshot = await transaction.get(row.ref);
+                        if (!snapshot.exists()) throw new Error('No se encuentra la bobina ' + row.materialId + '. No se ha cambiado ningún stock.');
+                        materialSnapshots.push({ row, data: snapshot.data() });
+                    }
+
+                    const productStock = Number(liveProduct.stock || 0);
+                    if (!Number.isInteger(productStock) || productStock < 0) throw new Error('El stock actual del producto no es válido.');
+                    const updatedMaterialRows = materialSnapshots.map(({ row, data }) => {
+                        const currentWeight = Number(data.currentWeight);
+                        const totalWeight = Number(data.totalWeight);
+                        if (![currentWeight, totalWeight].every(Number.isFinite) || totalWeight <= 0 || currentWeight < 0 || currentWeight > totalWeight) {
+                            throw new Error('La ficha de una bobina tiene un stock o peso total inválido.');
+                        }
+                        if (currentWeight + 0.0001 < row.grams) {
+                            throw new Error('No hay suficiente material en la bobina ' + (data.name || row.materialId) + '. Necesitas ' + row.grams.toFixed(1) + ' g y quedan ' + currentWeight.toFixed(1) + ' g.');
+                        }
+                        return { ...row, newWeight: Math.max(0, currentWeight - row.grams) };
+                    });
+
+                    // Todas las lecturas y validaciones se completan antes de escribir.
+                    updatedMaterialRows.forEach(row => transaction.update(row.ref, { currentWeight: row.newWeight }));
+                    transaction.update(productRef, { stock: productStock + units });
+                    transaction.update(jobRef, {
+                        stockPostedAt: now,
+                        stockPostedProductId: liveJob.productId,
+                        stockPostedUnits: units,
+                        stockPostedMaterialGrams: materialRows.map(row => ({ materialId: row.materialId, grams: Number(row.grams.toFixed(3)) })),
+                        stockPostedUsingActualGrams: hasActualGrams,
+                        updatedAt: now
+                    });
+                });
+                window.closeModal();
+                showToast('Producción incorporada: bobinas descontadas y +' + units + ' unidades en stock.');
+            } catch (err) {
+                console.error(err);
+                showToast('No se pudo incorporar la producción: ' + err.message, 'error');
+                if (button) button.disabled = false;
+            }
+        };
+
         window.deletePrintJob = async function(id) {
             const existingJob = printJobs.find(job => job.id === id);
             if (existingJob?.stockPostedAt) {
