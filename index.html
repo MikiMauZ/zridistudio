@@ -390,6 +390,94 @@
             border-color: var(--zri-gold) !important;
         }
 
+        /* Dashboard interactivo: acciones, indicadores, alertas y actividad. */
+        .dashboard-quick-action {
+            display: flex;
+            align-items: center;
+            gap: .65rem;
+            min-height: 48px;
+            padding: .7rem .75rem;
+            border: 1px solid var(--zri-line);
+            border-radius: 11px;
+            color: var(--zri-earth-deep);
+            background: var(--zri-surface);
+            text-align: left;
+            font-size: .76rem;
+            font-weight: 600;
+        }
+        .dashboard-quick-action i { color: var(--zri-heading); font-size: .95rem; }
+        .dashboard-quick-action:hover { background: var(--zri-paper); border-color: var(--zri-gold); transform: translateY(-1px); }
+        .dashboard-stat-card {
+            display: flex;
+            align-items: center;
+            gap: .8rem;
+            width: 100%;
+            min-width: 0;
+            padding: 1rem;
+            border: 1px solid var(--zri-line);
+            border-radius: var(--zri-radius);
+            background: var(--zri-surface);
+            text-align: left;
+            box-shadow: var(--zri-shadow);
+        }
+        .dashboard-stat-card:hover { border-color: var(--zri-gold); background: #FCFAF6; transform: translateY(-1px); }
+        .dashboard-stat-icon, .dashboard-alert-icon, .dashboard-activity-icon {
+            display: grid;
+            place-items: center;
+            flex: 0 0 38px;
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            color: var(--zri-earth);
+            background: var(--zri-paper-deep);
+        }
+        .dashboard-stat-copy { display: flex; flex-direction: column; min-width: 0; gap: .08rem; }
+        .dashboard-stat-copy strong { color: var(--zri-ink); font-size: 1.35rem; line-height: 1.2; }
+        .dashboard-stat-copy > span { color: var(--zri-ink); font-size: .75rem; font-weight: 700; }
+        .dashboard-stat-copy small { color: var(--zri-muted); font-size: .66rem; }
+        .dashboard-alert-row, .dashboard-activity-row {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            gap: .7rem;
+            padding: .65rem .55rem;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            background: transparent;
+            text-align: left;
+        }
+        .dashboard-alert-row:hover, .dashboard-activity-row:hover { background: var(--zri-paper); border-color: var(--zri-line); }
+        .dashboard-alert-icon { flex-basis: 34px; width: 34px; height: 34px; font-size: .85rem; }
+        .dashboard-alert-icon.warning { color: #966B34; background: #F7F0E2; }
+        .dashboard-alert-icon.info { color: #54728A; background: #EAF0F3; }
+        .dashboard-alert-icon.neutral { color: var(--zri-earth); background: var(--zri-paper-deep); }
+        .dashboard-activity-icon { flex-basis: 32px; width: 32px; height: 32px; font-size: .82rem; }
+        .dashboard-stock-row {
+            display: flex;
+            flex-direction: column;
+            gap: .45rem;
+            width: 100%;
+            padding: .35rem .25rem;
+            border-radius: 8px;
+            text-align: left;
+        }
+        .dashboard-stock-row:hover { background: var(--zri-paper); }
+        .dashboard-stock-product {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            gap: .7rem;
+            padding: .5rem .3rem;
+            border-bottom: 1px solid var(--zri-line);
+            text-align: left;
+            font-size: .8rem;
+        }
+        .dashboard-stock-product:last-child { border-bottom: 0; }
+        .dashboard-stock-product:hover { background: var(--zri-paper); }
+        .dashboard-inline-link { color: var(--zri-earth); font-size: .72rem; font-weight: 600; white-space: nowrap; }
+        .dashboard-inline-link:hover { color: var(--zri-earth-deep); text-decoration: underline; }
+
         /* Campos, tablas y elementos de trabajo. */
         .view-section input:not([type="checkbox"]):not([type="radio"]),
         .view-section select, .view-section textarea,
@@ -621,42 +709,88 @@
         <!-- Contenedor Principal -->
         <main class="max-w-7xl mx-auto px-4 py-8 mb-12">
 
-            <!-- CONTENEDOR DASHBOARD -->
+            <!-- CENTRO DE OPERACIONES -->
             <div id="view-dashboard" class="view-section">
-                <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2 mb-6">
-                    <i class="fa-solid fa-chart-pie text-indigo-600"></i> Estado Financiero y Operativo
-                </h2>
-                <p class="text-sm text-slate-500 mb-5">Resumen orientativo: los cobros suman ventas y anticipos anotados en pedidos. El importe de bobinas suma lo que realmente pagaste por cada bobina registrada, aunque aún quede filamento; los gastos suman los conceptos guardados en Gastos. No registres una compra de bobina también en Gastos ni anotes el mismo cobro a la vez como pedido y venta. El valor de referencia para fabricación no se suma aquí. Por eso la diferencia no equivale al beneficio neto.</p>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8" id="dashboard-cards"></div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <i class="fa-solid fa-boxes-stacked text-slate-500"></i> Niveles de Filamento
-                        </h3>
-                        <div class="grid grid-cols-1 gap-4" id="dashboard-stock"></div>
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+                    <div>
+                        <p class="text-xs font-semibold tracking-widest uppercase text-slate-500 mb-1">ZRI DI STUDIO · Centro de operaciones</p>
+                        <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2 mb-1">
+                            <i class="fa-solid fa-chart-pie text-indigo-600"></i> Tu taller, de un vistazo
+                        </h2>
+                        <p class="text-sm text-slate-500">Actividad, tareas pendientes y accesos directos para el día a día.</p>
                     </div>
-
-                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <i class="fa-solid fa-store text-slate-500"></i> Stock disponible · PVP potencial
-                        </h3>
-                        <div id="dashboard-catalog-stock"></div>
-                    </div>
+                    <span id="dashboard-today" class="text-xs text-slate-500"></span>
                 </div>
 
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                    <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                        <i class="fa-solid fa-chart-column text-slate-500"></i> Cobros y gastos registrados (últimos 6 meses)
-                    </h3>
-                    <p class="text-xs text-slate-500 mb-4">Los cobros de pedidos se asignan a la fecha del pedido; las compras de bobinas no aparecen por mes porque las fichas actuales no guardan su fecha de compra.</p>
+                <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-5">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-bolt text-indigo-600 mr-2"></i>Acciones rápidas</h3>
+                        <span class="text-xs text-slate-400">Ir directamente al formulario</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2" id="dashboard-quick-actions">
+                        <button type="button" class="dashboard-quick-action" data-dashboard-tab="orders" data-dashboard-target="order-client"><i class="fa-solid fa-clipboard-list"></i><span>Nuevo pedido</span></button>
+                        <button type="button" class="dashboard-quick-action" data-dashboard-tab="production" data-dashboard-target="pj-name"><i class="fa-solid fa-print"></i><span>Preparar placa</span></button>
+                        <button type="button" class="dashboard-quick-action" data-dashboard-tab="calculator" data-dashboard-target="pc-grams"><i class="fa-solid fa-calculator"></i><span>Presupuestar</span></button>
+                        <button type="button" class="dashboard-quick-action" data-dashboard-tab="sales" data-dashboard-target="sale-name"><i class="fa-solid fa-receipt"></i><span>Registrar venta</span></button>
+                        <button type="button" class="dashboard-quick-action" data-dashboard-tab="inventory" data-dashboard-target="mat-name"><i class="fa-solid fa-layer-group"></i><span>Añadir bobina</span></button>
+                        <button type="button" class="dashboard-quick-action" data-dashboard-tab="ideas" data-dashboard-target="idea-title"><i class="fa-solid fa-lightbulb"></i><span>Nueva idea</span></button>
+                    </div>
+                </section>
+
+                <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-5" id="dashboard-ops-cards"></div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-5">
+                    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <h3 class="text-base font-bold text-slate-800"><i class="fa-solid fa-bell text-indigo-600 mr-2"></i>Pendiente de atención</h3>
+                            <span id="dashboard-alert-count" class="text-xs text-slate-500"></span>
+                        </div>
+                        <div id="dashboard-alerts" class="space-y-2"></div>
+                    </section>
+                    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <h3 class="text-base font-bold text-slate-800"><i class="fa-solid fa-clock-rotate-left text-indigo-600 mr-2"></i>Actividad reciente</h3>
+                            <span class="text-xs text-slate-400">Últimos movimientos</span>
+                        </div>
+                        <div id="dashboard-activity" class="space-y-2"></div>
+                    </section>
+                </div>
+
+                <section class="mb-5">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h3 class="text-base font-bold text-slate-800">Resumen económico registrado</h3>
+                        <span class="text-xs text-slate-400">No equivale a beneficio neto</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="dashboard-cards"></div>
+                    <p class="text-xs text-slate-500 mt-3">Los cobros suman ventas y anticipos registrados en pedidos. El importe de bobinas refleja lo realmente pagado y los gastos suman los conceptos de Gastos. Evita anotar un mismo cobro como venta y como anticipo, o registrar una compra de bobina dos veces.</p>
+                </section>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+                    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                        <div class="flex items-center justify-between gap-2 mb-4">
+                            <h3 class="text-base font-bold text-slate-800"><i class="fa-solid fa-boxes-stacked text-slate-500 mr-2"></i>Niveles de filamento</h3>
+                            <button type="button" class="dashboard-inline-link" data-dashboard-tab="inventory">Ver inventario <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                        </div>
+                        <div class="grid grid-cols-1 gap-4" id="dashboard-stock"></div>
+                    </section>
+                    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                        <div class="flex items-center justify-between gap-2 mb-4">
+                            <h3 class="text-base font-bold text-slate-800"><i class="fa-solid fa-store text-slate-500 mr-2"></i>Stock de productos · PVP potencial</h3>
+                            <button type="button" class="dashboard-inline-link" data-dashboard-tab="catalog">Abrir catálogo <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                        </div>
+                        <div id="dashboard-catalog-stock"></div>
+                    </section>
+                </div>
+
+                <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                    <h3 class="text-base font-bold text-slate-800 mb-3"><i class="fa-solid fa-chart-column text-slate-500 mr-2"></i>Cobros y gastos registrados · Últimos 6 meses</h3>
+                    <p class="text-xs text-slate-500 mb-4">Los pedidos se asignan a la fecha del pedido, no a cada fecha de pago. Las fichas de bobinas no guardan fecha de compra.</p>
                     <div id="dashboard-monthly" class="space-y-3"></div>
                     <div class="flex gap-4 mt-4 text-xs text-slate-500">
                         <span><span class="inline-block w-3 h-3 rounded-sm bg-indigo-500 align-middle mr-1"></span>Cobros</span>
                         <span><span class="inline-block w-3 h-3 rounded-sm bg-orange-400 align-middle mr-1"></span>Gastos</span>
                     </div>
-                </div>
+                </section>
             </div>
 
             <!-- CONTENEDOR BOBINAS -->
@@ -828,6 +962,22 @@
                             <i class="fa-solid fa-plus mr-2"></i>Registrar Pedido
                         </button>
                     </form>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-4 flex flex-col sm:flex-row gap-3 sm:items-end">
+                    <div class="flex-1">
+                        <label for="search-orders" class="block text-xs font-medium text-slate-500 mb-1">Buscar pedido</label>
+                        <input id="search-orders" type="text" placeholder="Cliente o descripción..." class="w-full border rounded-md p-2 text-sm">
+                    </div>
+                    <div class="sm:w-56">
+                        <label for="orders-filter-status" class="block text-xs font-medium text-slate-500 mb-1">Mostrar</label>
+                        <select id="orders-filter-status" class="w-full border rounded-md p-2 bg-white text-sm">
+                            <option value="all">Todos los pedidos</option>
+                            <option value="pending">Pendientes de entrega</option>
+                            <option value="unpaid">Con saldo por cobrar</option>
+                            <option value="delivered">Entregados</option>
+                        </select>
+                    </div>
+                    <button type="button" id="btn-clear-order-filters" class="text-sm text-indigo-600 hover:text-indigo-800 py-2">Limpiar filtros</button>
                 </div>
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
                     <table class="w-full text-left border-collapse min-w-[750px]">
@@ -1282,12 +1432,14 @@
             unsubIdeas = onSnapshot(ideasRef, (snap) => {
                 ideas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 updateIdeasUI();
+                updateDashboard();
                 markLoaded('ideas');
             }, (err) => { console.error(err); markLoaded('ideas'); showToast('Error al cargar ideas', 'error'); });
 
             unsubPrintJobs = onSnapshot(printJobsRef, (snap) => {
                 printJobs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 updateProductionUI();
+                updateDashboard();
                 markLoaded('printJobs');
             }, (err) => { console.error(err); markLoaded('printJobs'); showToast('No se pudo cargar Producción. Revisa los permisos de Firestore para printJobs.', 'error'); });
         }
@@ -2045,6 +2197,128 @@
         });
 
         // ---------- DASHBOARD ----------
+        const dashboardEuro = (value) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number.isFinite(Number(value)) ? Number(value) : 0);
+        const dashboardDate = (value) => {
+            if (!value) return 'Sin fecha';
+            const parsed = new Date(value);
+            return Number.isFinite(parsed.getTime()) ? parsed.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) : 'Sin fecha';
+        };
+
+        function dashboardOperationalData() {
+            const activeJobs = printJobs.filter(job => ['En cola', 'Imprimiendo'].includes(job.status));
+            const pendingOrders = orders.filter(order => order.status !== 'Entregado');
+            const unpaidOrders = orders.filter(order => Math.max(0, Number(order.price || 0) - Number(order.amountPaid || 0)) > 0.009);
+            const unpaidBalance = unpaidOrders.reduce((sum, order) => sum + Math.max(0, Number(order.price || 0) - Number(order.amountPaid || 0)), 0);
+            const lowMaterials = materials.filter(material => {
+                const total = Number(material.totalWeight);
+                const current = Number(material.currentWeight);
+                return Number.isFinite(total) && total > 0 && Number.isFinite(current) && current >= 0 && current / total < 0.2;
+            });
+            return { activeJobs, pendingOrders, unpaidOrders, unpaidBalance, lowMaterials };
+        }
+
+        function renderDashboardAlerts(data) {
+            const alerts = [];
+            data.activeJobs.slice(0, 3).forEach(job => alerts.push({
+                icon: 'fa-print', title: job.name || 'Trabajo de producción',
+                detail: (job.status === 'Imprimiendo' ? 'Imprimiendo' : 'En cola') + ' · ' + (job.printer || 'Impresora sin indicar'),
+                tab: 'production', target: 'production-filter', value: 'active', tone: job.status === 'Imprimiendo' ? 'info' : 'neutral'
+            }));
+            data.pendingOrders.slice(0, 3).forEach(order => alerts.push({
+                icon: 'fa-clipboard-list', title: order.clientName || 'Pedido sin nombre',
+                detail: 'Pendiente de entrega · ' + dashboardEuro(order.price),
+                tab: 'orders', target: 'orders-filter-status', value: 'pending', tone: 'warning'
+            }));
+            data.lowMaterials.slice(0, 3).forEach(material => {
+                const current = Number(material.currentWeight || 0);
+                const total = Number(material.totalWeight || 0);
+                alerts.push({
+                    icon: 'fa-layer-group', title: (material.name || 'Bobina') + (material.color ? ' · ' + material.color : ''),
+                    detail: current.toFixed(0) + ' g disponibles · menos del 20% de la bobina',
+                    tab: 'inventory', target: 'search-inventory', value: material.name || '', tone: 'warning'
+                });
+            });
+            if (data.unpaidOrders.length) alerts.push({
+                icon: 'fa-wallet', title: dashboardEuro(data.unpaidBalance) + ' por cobrar',
+                detail: data.unpaidOrders.length + ' pedido(s) con saldo pendiente, incluidos los entregados',
+                tab: 'orders', target: 'orders-filter-status', value: 'unpaid', tone: 'warning'
+            });
+
+            const target = document.getElementById('dashboard-alerts');
+            const count = document.getElementById('dashboard-alert-count');
+            if (count) count.textContent = alerts.length ? alerts.length + ' aviso(s)' : 'Todo al día';
+            if (!target) return;
+            target.innerHTML = alerts.length ? alerts.slice(0, 8).map(alert => `
+                <button type="button" class="dashboard-alert-row" data-dashboard-tab="${alert.tab}" data-dashboard-target="${alert.target}" data-dashboard-value="${safeText(alert.value)}">
+                    <span class="dashboard-alert-icon ${alert.tone}"><i class="fa-solid ${alert.icon}"></i></span>
+                    <span class="min-w-0 flex-1 text-left"><strong class="block text-sm text-slate-800 truncate">${safeText(alert.title)}</strong><span class="block text-xs text-slate-500">${safeText(alert.detail)}</span></span>
+                    <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                </button>
+            `).join('') : '<p class="text-sm text-slate-500 py-4">No hay avisos operativos con los datos actuales.</p>';
+        }
+
+        function renderDashboardActivity() {
+            const entries = [];
+            sales.forEach(item => entries.push({
+                date: item.date, title: item.projectName || 'Venta',
+                detail: 'Venta registrada · ' + dashboardEuro(Number(item.price || 0) + Number(item.tip || 0)),
+                icon: 'fa-receipt', tab: 'sales', target: 'search-sales', value: item.projectName || ''
+            }));
+            orders.forEach(item => entries.push({
+                date: item.date, title: item.clientName || 'Pedido',
+                detail: 'Pedido · ' + (item.status || 'Sin estado') + ' · ' + dashboardEuro(item.price),
+                icon: 'fa-clipboard-list', tab: 'orders', target: 'search-orders', value: item.clientName || ''
+            }));
+            expenses.forEach(item => entries.push({
+                date: item.date, title: item.description || 'Gasto',
+                detail: 'Gasto registrado · ' + dashboardEuro(item.cost),
+                icon: 'fa-wallet', tab: 'expenses'
+            }));
+            printJobs.forEach(item => entries.push({
+                date: item.updatedAt || item.createdAt, title: item.name || 'Trabajo de producción',
+                detail: 'Producción · ' + (item.status || 'En cola'),
+                icon: 'fa-print', tab: 'production', target: 'production-filter', value: 'all'
+            }));
+            ideas.forEach(item => entries.push({
+                date: item.date, title: item.title || 'Idea',
+                detail: 'Idea guardada', icon: 'fa-lightbulb', tab: 'ideas'
+            }));
+            entries.sort((a, b) => {
+                const dateA = Date.parse(a.date || '') || 0;
+                const dateB = Date.parse(b.date || '') || 0;
+                return dateB - dateA;
+            });
+            const target = document.getElementById('dashboard-activity');
+            if (!target) return;
+            target.innerHTML = entries.length ? entries.slice(0, 7).map(entry => `
+                <button type="button" class="dashboard-activity-row" data-dashboard-tab="${entry.tab}" ${entry.target ? 'data-dashboard-target="' + entry.target + '"' : ''} ${entry.value !== undefined ? 'data-dashboard-value="' + safeText(entry.value) + '"' : ''}>
+                    <span class="dashboard-activity-icon"><i class="fa-solid ${entry.icon}"></i></span>
+                    <span class="min-w-0 flex-1 text-left"><strong class="block text-sm text-slate-800 truncate">${safeText(entry.title)}</strong><span class="block text-xs text-slate-500 truncate">${safeText(entry.detail)}</span></span>
+                    <span class="text-xs text-slate-400 whitespace-nowrap">${dashboardDate(entry.date)}</span>
+                </button>
+            `).join('') : '<p class="text-sm text-slate-500 py-4">Todavía no hay actividad registrada.</p>';
+        }
+
+        document.getElementById('view-dashboard')?.addEventListener('click', (event) => {
+            const action = event.target.closest('[data-dashboard-tab]');
+            if (!action) return;
+            const tabId = action.dataset.dashboardTab;
+            if (!tabId) return;
+            window.switchTab(tabId);
+            const targetId = action.dataset.dashboardTarget;
+            const control = targetId ? document.getElementById(targetId) : null;
+            if (control) {
+                if (action.dataset.dashboardValue !== undefined) {
+                    control.value = action.dataset.dashboardValue;
+                    control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+                }
+                control.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                control.focus({ preventScroll: true });
+            } else {
+                document.getElementById('app-view > main')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+
         function updateDashboard() {
             const matCost = materials.reduce((acc, m) => acc + Number(m.cost || 0), 0);
             const eqCost = expenses.reduce((acc, e) => acc + Number(e.cost || 0), 0);
@@ -2053,23 +2327,45 @@
             const rev = revSales + revOrders;
             const bal = rev - (matCost + eqCost);
             const totalStockValue = products.reduce((acc, p) => acc + (Number(p.stock || 0) * Number(p.price || 0)), 0);
+            const operations = dashboardOperationalData();
+            const today = document.getElementById('dashboard-today');
+            if (today) today.textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+            document.getElementById('dashboard-ops-cards').innerHTML = `
+                <button type="button" class="dashboard-stat-card" data-dashboard-tab="production" data-dashboard-target="production-filter" data-dashboard-value="active">
+                    <span class="dashboard-stat-icon"><i class="fa-solid fa-print"></i></span>
+                    <span class="dashboard-stat-copy"><strong>${operations.activeJobs.length}</strong><span>Trabajos activos</span><small>En cola o imprimiendo</small></span>
+                </button>
+                <button type="button" class="dashboard-stat-card" data-dashboard-tab="orders" data-dashboard-target="orders-filter-status" data-dashboard-value="pending">
+                    <span class="dashboard-stat-icon"><i class="fa-solid fa-clipboard-list"></i></span>
+                    <span class="dashboard-stat-copy"><strong>${operations.pendingOrders.length}</strong><span>Pedidos pendientes</span><small>Por entregar</small></span>
+                </button>
+                <button type="button" class="dashboard-stat-card" data-dashboard-tab="inventory">
+                    <span class="dashboard-stat-icon"><i class="fa-solid fa-layer-group"></i></span>
+                    <span class="dashboard-stat-copy"><strong>${operations.lowMaterials.length}</strong><span>Bobinas bajas</span><small>Menos del 20% restante</small></span>
+                </button>
+                <button type="button" class="dashboard-stat-card" data-dashboard-tab="orders" data-dashboard-target="orders-filter-status" data-dashboard-value="unpaid">
+                    <span class="dashboard-stat-icon"><i class="fa-solid fa-wallet"></i></span>
+                    <span class="dashboard-stat-copy"><strong>${dashboardEuro(operations.unpaidBalance)}</strong><span>Por cobrar</span><small>${operations.unpaidOrders.length} pedido(s) con saldo</small></span>
+                </button>
+            `;
 
             document.getElementById('dashboard-cards').innerHTML = `
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex items-center space-x-4">
                     <div class="p-3 bg-green-100 text-green-600 rounded-full"><i class="fa-solid fa-sack-dollar text-xl"></i></div>
-                    <div><p class="text-xs font-medium text-slate-500 uppercase">Cobros registrados</p><p class="text-xl font-bold">${rev.toFixed(2)} €</p></div>
+                    <div><p class="text-xs font-medium text-slate-500 uppercase">Cobros anotados</p><p class="text-xl font-bold">${dashboardEuro(rev)}</p></div>
                 </div>
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex items-center space-x-4">
                     <div class="p-3 bg-purple-100 text-purple-600 rounded-full"><i class="fa-solid fa-boxes-stacked text-xl"></i></div>
-                    <div><p class="text-xs font-medium text-slate-500 uppercase">Importe pagado por bobinas</p><p class="text-xl font-bold">${matCost.toFixed(2)} €</p></div>
+                    <div><p class="text-xs font-medium text-slate-500 uppercase">Importe pagado por bobinas</p><p class="text-xl font-bold">${dashboardEuro(matCost)}</p></div>
                 </div>
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex items-center space-x-4">
                     <div class="p-3 bg-orange-100 text-orange-600 rounded-full"><i class="fa-solid fa-wrench text-xl"></i></div>
-                    <div><p class="text-xs font-medium text-slate-500 uppercase">Gastos registrados</p><p class="text-xl font-bold">${eqCost.toFixed(2)} €</p></div>
+                    <div><p class="text-xs font-medium text-slate-500 uppercase">Gastos registrados</p><p class="text-xl font-bold">${dashboardEuro(eqCost)}</p></div>
                 </div>
                 <div class="rounded-xl shadow-sm border p-5 flex items-center space-x-4 ${bal >= 0 ? 'bg-indigo-50 border-indigo-200' : 'bg-red-50 border-red-200'}">
                     <div class="p-3 rounded-full ${bal >= 0 ? 'bg-indigo-100 text-indigo-600' : 'bg-red-100 text-red-600'}"><i class="fa-solid fa-chart-line text-xl"></i></div>
-                    <div><p class="text-xs font-medium text-slate-600 uppercase">Diferencia orientativa</p><p class="text-xl font-bold ${bal >= 0 ? 'text-indigo-700' : 'text-red-600'}">${bal.toFixed(2)} €</p></div>
+                    <div><p class="text-xs font-medium text-slate-600 uppercase">Diferencia orientativa</p><p class="text-xl font-bold ${bal >= 0 ? 'text-indigo-700' : 'text-red-600'}">${dashboardEuro(bal)}</p></div>
                 </div>
             `;
 
@@ -2079,38 +2375,38 @@
                 const p = Number.isFinite(totalWeight) && totalWeight > 0 && Number.isFinite(currentWeight)
                     ? Math.min(100, Math.max(0, currentWeight / totalWeight * 100))
                     : 0;
+                const low = p < 20;
                 return `
-                <div class="space-y-2">
-                    <div class="flex justify-between text-sm"><span class="font-medium">${safeText(m.name)} (${safeText(m.color)})</span><span class="${p < 20 ? 'text-red-500 font-bold' : 'text-slate-500'}">${safeText(m.currentWeight)}g</span></div>
-                    <div class="w-full bg-slate-200 rounded-full h-2">
-                        <div class="h-2 rounded-full transition-all ${p < 20 ? 'bg-red-500' : p < 50 ? 'bg-orange-400' : 'bg-indigo-500'}" style="width: ${p}%"></div>
-                    </div>
-                </div>
+                <button type="button" class="dashboard-stock-row" data-dashboard-tab="inventory" data-dashboard-target="search-inventory" data-dashboard-value="${safeText(m.name || '')}">
+                    <span class="flex justify-between gap-3 text-sm"><span class="font-medium">${safeText(m.name)} (${safeText(m.color)})</span><span class="${low ? 'text-red-500 font-bold' : 'text-slate-500'} whitespace-nowrap">${safeText(m.currentWeight)} g</span></span>
+                    <span class="w-full bg-slate-200 rounded-full h-2 block overflow-hidden"><span class="h-2 rounded-full transition-all block ${low ? 'bg-red-500' : p < 50 ? 'bg-orange-400' : 'bg-indigo-500'}" style="width: ${p}%"></span></span>
+                </button>
             `}).join('') || '<p class="text-slate-500 text-sm">No hay bobinas registradas.</p>';
 
             const inStockProducts = products.filter(p => Number(p.stock) > 0);
             document.getElementById('dashboard-catalog-stock').innerHTML = `
-                <div class="flex items-center space-x-4 mb-6">
-                    <div class="p-4 bg-blue-50 text-blue-600 rounded-xl border border-blue-100"><i class="fa-solid fa-tag text-2xl"></i></div>
+                <div class="flex items-center space-x-4 mb-4">
+                    <div class="p-3 bg-blue-50 text-blue-600 rounded-xl border border-blue-100"><i class="fa-solid fa-tag text-xl"></i></div>
                     <div>
                         <p class="text-sm text-slate-500">Valor potencial en ventas</p>
-                        <p class="text-3xl font-bold text-slate-800">${totalStockValue.toFixed(2)} €</p>
+                        <p class="text-2xl font-bold text-slate-800">${dashboardEuro(totalStockValue)}</p>
                     </div>
                 </div>
                 <div class="space-y-2">
-                    ${inStockProducts.map(p => `
-                        <div class="flex justify-between text-sm items-center py-2 border-b border-slate-50 last:border-0">
-                            <span class="font-medium text-slate-700">${safeText(p.name)}</span>
-                            <span class="bg-slate-100 px-2 py-1 rounded text-slate-600 font-semibold">${p.stock} uds.</span>
-                        </div>
+                    ${inStockProducts.slice(0, 5).map(p => `
+                        <button type="button" class="dashboard-stock-product" data-dashboard-tab="catalog" data-dashboard-target="search-catalog" data-dashboard-value="${safeText(p.name || '')}">
+                            <span class="font-medium text-slate-700 truncate">${safeText(p.name)}</span>
+                            <span class="bg-slate-100 px-2 py-1 rounded text-slate-600 font-semibold whitespace-nowrap">${Number(p.stock || 0)} uds.</span>
+                        </button>
                     `).join('')}
-                    ${inStockProducts.length === 0 ? '<p class="text-sm text-slate-500">Las estanterías están vacías.</p>' : ''}
+                    ${inStockProducts.length === 0 ? '<p class="text-sm text-slate-500">No hay productos con unidades disponibles.</p>' : ''}
                 </div>
             `;
 
+            renderDashboardAlerts(operations);
+            renderDashboardActivity();
             renderMonthlyChart();
         }
-
         function renderMonthlyChart() {
             const months = [];
             const now = new Date();
@@ -2145,7 +2441,17 @@
 
         // ---------- PEDIDOS ----------
         function updateOrdersUI() {
-            const sorted = orders.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            const term = (document.getElementById('search-orders')?.value || '').trim().toLowerCase();
+            const filter = document.getElementById('orders-filter-status')?.value || 'all';
+            const sorted = orders.filter(order => {
+                const searchMatch = !term || [order.clientName, order.description].some(value => String(value || '').toLowerCase().includes(term));
+                if (!searchMatch) return false;
+                const remaining = Math.max(0, Number(order.price || 0) - Number(order.amountPaid || 0));
+                if (filter === 'pending' && order.status === 'Entregado') return false;
+                if (filter === 'delivered' && order.status !== 'Entregado') return false;
+                if (filter === 'unpaid' && remaining <= 0.009) return false;
+                return true;
+            }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
             document.getElementById('table-orders').innerHTML = sorted.map(o => {
                 const isPaid = Number(o.amountPaid) >= Number(o.price);
                 const isDelivered = o.status === 'Entregado';
@@ -2166,8 +2472,18 @@
                         <button onclick="window.deleteDocItem('orders', '${o.id}')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
-            `}).join('') || `<tr><td colspan="6" class="p-8 text-center text-slate-500">No hay pedidos registrados.</td></tr>`;
+            `}).join('') || `<tr><td colspan="6" class="p-8 text-center text-slate-500">No hay pedidos que coincidan con el filtro.</td></tr>`;
         }
+
+        document.getElementById('search-orders')?.addEventListener('input', updateOrdersUI);
+        document.getElementById('orders-filter-status')?.addEventListener('change', updateOrdersUI);
+        document.getElementById('btn-clear-order-filters')?.addEventListener('click', () => {
+            const search = document.getElementById('search-orders');
+            const status = document.getElementById('orders-filter-status');
+            if (search) search.value = '';
+            if (status) status.value = 'all';
+            updateOrdersUI();
+        });
 
         document.getElementById('form-order')?.addEventListener('submit', async (e) => {
             e.preventDefault();
