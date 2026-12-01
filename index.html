@@ -181,21 +181,26 @@
                 <h2 class="text-2xl font-bold text-slate-800 mb-6">Inventario de Bobinas</h2>
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
                     <h3 class="text-lg font-semibold mb-4">Añadir nueva bobina</h3>
-                    <form id="form-material" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                    <form id="form-material" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4">
                         <input required type="text" id="mat-name" placeholder="Nombre (ej. PLA Premium)" class="lg:col-span-2 border rounded-md p-2">
                         <input required type="text" id="mat-color" placeholder="Color" class="border rounded-md p-2">
                         <select id="mat-type" class="border rounded-md p-2 bg-white">
                             <option value="PLA">PLA</option><option value="PETG">PETG</option><option value="ABS">ABS</option><option value="TPU">TPU</option>
                         </select>
                         <div class="flex relative">
-                            <input required type="number" id="mat-weight" min="1" step="1" placeholder="Peso" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" id="mat-weight" min="1" step="1" placeholder="Peso total (g)" class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">g</span>
                         </div>
                         <div class="flex relative">
-                            <input required type="number" id="mat-cost" min="0" step="0.01" placeholder="Coste" class="border rounded-md p-2 w-full pr-8">
+                            <input required type="number" id="mat-cost" min="0" step="0.01" placeholder="Pagado (€)" title="Dinero que realmente pagaste; se usa en el resumen financiero." class="border rounded-md p-2 w-full pr-8">
                             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
                         </div>
-                        <button type="submit" class="lg:col-span-6 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-md transition-colors">
+                        <div class="flex relative">
+                            <input type="number" id="mat-reference-cost" min="0" step="0.01" placeholder="Valor escandallo (€)" title="Valor de referencia del filamento para calcular el coste de fabricación. Si lo dejas vacío, se usará lo pagado." class="border rounded-md p-2 w-full pr-8">
+                            <span class="absolute right-3 top-2.5 text-slate-400 text-sm">€</span>
+                        </div>
+                        <p class="lg:col-span-7 text-xs text-slate-500">Separa lo que pagaste del coste del material al fabricar. Ejemplo: bobina regalada de 20 kg → pagado 0 €, valor para escandallo 260 € si tomas 13 €/kg.</p>
+                        <button type="submit" class="lg:col-span-7 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-md transition-colors">
                             <i class="fa-solid fa-plus mr-2"></i>Registrar Bobina
                         </button>
                     </form>
@@ -827,7 +832,7 @@
                     <td class="p-4 font-medium text-slate-800">${safeText(m.name)}</td>
                     <td class="p-4">${safeText(m.color)} - ${safeText(m.type)}</td>
                     <td class="p-4"><span class="px-2 py-1 rounded-full text-xs font-semibold ${m.currentWeight < 200 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${safeText(m.currentWeight)}g / ${safeText(m.totalWeight)}g</span></td>
-                    <td class="p-4">${Number(m.cost).toFixed(2)} €</td>
+                    <td class="p-4"><span class="block text-xs text-slate-500">Pagado: ${Number(m.cost || 0).toFixed(2)} €</span><span class="block font-medium">Escandallo: ${Number(m.referenceCost ?? m.cost ?? 0).toFixed(2)} €</span></td>
                     <td class="p-4 text-right space-x-3">
                         <button onclick="window.editMaterial('${safeText(m.id)}')" class="text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
                         <button onclick="window.deleteDocItem('materials', '${safeText(m.id)}')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-trash"></i></button>
@@ -842,7 +847,7 @@
             if (!m) return;
             openModal(`
                 <h3 class="text-lg font-bold mb-4">Editar bobina</h3>
-                <p class="text-xs text-slate-500 mb-3">Para una bobina nueva, crea otra ficha. Cambiar aquí el peso total o el coste modifica el precio por gramo usado en los cálculos asociados a esta bobina.</p>
+                <p class="text-xs text-slate-500 mb-3">Separa el dinero realmente pagado del valor usado para calcular el material consumido. El primero afecta al resumen financiero; el segundo, al coste de fabricación.</p>
                 <div class="space-y-3">
                     <input id="em-name" value="${safeText(m.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
                     <input id="em-color" value="${safeText(m.color)}" placeholder="Color" class="w-full border rounded-md p-2">
@@ -858,8 +863,13 @@
                         <input id="em-total" type="number" min="1" value="${safeText(m.totalWeight)}" class="w-full border rounded-md p-2">
                     </div>
                     <div>
-                        <label class="text-xs text-slate-500">Coste de la bobina (€)</label>
-                        <input id="em-cost" type="number" min="0" step="0.01" value="${safeText(m.cost)}" class="w-full border rounded-md p-2">
+                        <label class="text-xs text-slate-500">Coste pagado realmente (€)</label>
+                        <input id="em-cost" type="number" min="0" step="0.01" value="${safeText(m.cost ?? 0)}" class="w-full border rounded-md p-2">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-500">Valor de referencia para escandallo (€)</label>
+                        <input id="em-reference-cost" type="number" min="0" step="0.01" value="${safeText(m.referenceCost ?? m.cost ?? 0)}" class="w-full border rounded-md p-2">
+                        <p class="text-xs text-slate-500 mt-1">Este valor se usa para €/kg en Producción y en el catálogo, pero no se suma a los gastos pagados.</p>
                     </div>
                 </div>
                 <div class="flex gap-2 mt-5">
@@ -876,15 +886,17 @@
                 const currentWeight = Number(document.getElementById('em-current').value);
                 const totalWeight = Number(document.getElementById('em-total').value);
                 const costRaw = document.getElementById('em-cost').value.trim();
+                const referenceCostRaw = document.getElementById('em-reference-cost').value.trim();
                 const cost = Number(costRaw);
-                if (!name || !color || !costRaw || ![currentWeight, totalWeight, cost].every(Number.isFinite) || currentWeight < 0 || totalWeight <= 0 || currentWeight > totalWeight || cost < 0) {
-                    showToast('Revisa la bobina: introduce un coste válido, stock entre 0 y el peso total y peso total positivo.', 'error');
+                const referenceCost = Number(referenceCostRaw);
+                if (!name || !color || !costRaw || !referenceCostRaw || ![currentWeight, totalWeight, cost, referenceCost].every(Number.isFinite) || currentWeight < 0 || totalWeight <= 0 || currentWeight > totalWeight || cost < 0 || referenceCost < 0) {
+                    showToast('Revisa la bobina: introduce los dos costes, stock entre 0 y el peso total y peso total positivo.', 'error');
                     return;
                 }
                 await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', id), {
                     name, color,
                     type: document.getElementById('em-type').value,
-                    currentWeight, totalWeight, cost
+                    currentWeight, totalWeight, cost, referenceCost
                 });
                 window.closeModal();
                 showToast('Bobina actualizada');
@@ -1103,7 +1115,8 @@
 
             document.getElementById('catalog-cards').innerHTML = filtered.map(p => {
                 const m = materials.find(x => x.id === p.materialId);
-                const matCost = (m && m.totalWeight > 0) ? (m.cost / m.totalWeight) * p.weight : 0;
+                const productionReferenceCost = m ? Number(m.referenceCost ?? m.cost ?? 0) : 0;
+                const matCost = (m && m.totalWeight > 0 && Number.isFinite(productionReferenceCost)) ? (productionReferenceCost / m.totalWeight) * p.weight : 0;
                 const profit = p.price - matCost;
                 const currentStock = Number(p.stock || 0);
 
@@ -1423,8 +1436,10 @@
             const color = document.getElementById('mat-color').value.trim();
             const totalWeight = Number(document.getElementById('mat-weight').value);
             const cost = Number(document.getElementById('mat-cost').value);
-            if (!name || !color || !Number.isFinite(totalWeight) || totalWeight <= 0 || !Number.isFinite(cost) || cost < 0) {
-                showToast('Introduce nombre, color, peso positivo y coste no negativo para la bobina.', 'error');
+            const referenceCostRaw = document.getElementById('mat-reference-cost').value.trim();
+            const referenceCost = referenceCostRaw === '' ? cost : Number(referenceCostRaw);
+            if (!name || !color || !Number.isFinite(totalWeight) || totalWeight <= 0 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(referenceCost) || referenceCost < 0) {
+                showToast('Introduce nombre, color, peso positivo y costes de pago/escandallo válidos.', 'error');
                 return;
             }
             const data = {
@@ -1432,7 +1447,8 @@
                 type: document.getElementById('mat-type').value,
                 totalWeight,
                 currentWeight: totalWeight,
-                cost
+                cost,
+                referenceCost
             };
             try {
                 await addDoc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials'), data);
@@ -1808,7 +1824,8 @@
         function materialPriceDetails(material) {
             if (!material) return null;
             const rawWeight = material.totalWeight;
-            const rawCost = material.cost;
+            const rawCost = material.referenceCost ?? material.cost;
+            // El coste de referencia alimenta el escandallo; el coste pagado queda reservado al resumen financiero.
             // No convertir valores ausentes/vacíos a cero: Number('') y Number(null) devuelven 0.
             if (rawWeight === null || rawWeight === undefined || String(rawWeight).trim() === '' ||
                 rawCost === null || rawCost === undefined || String(rawCost).trim() === '') return null;
