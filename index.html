@@ -1077,6 +1077,7 @@
                         <div id="pc-status" class="rounded-lg border p-3 mt-4 text-sm bg-emerald-50 border-emerald-200 text-emerald-800">Calculando…</div>
                         <p class="text-xs text-slate-500 mt-3" id="pc-explain"></p>
                         <div class="flex flex-wrap gap-2 mt-5 no-print">
+                            <button type="button" id="pc-create-order" onclick="window.openQuoteOrderModal()" disabled class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-md py-2 px-4 font-medium"><i class="fa-solid fa-clipboard-check mr-2"></i>Convertir en pedido</button>
                             <button type="button" id="pc-copy" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md py-2 px-4 font-medium"><i class="fa-solid fa-copy mr-2"></i>Copiar presupuesto</button>
                             <button type="button" id="pc-print" class="border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-md py-2 px-4 font-medium"><i class="fa-solid fa-print mr-2"></i>Imprimir</button>
                             <button type="button" id="pc-reset" class="border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-md py-2 px-4 font-medium">Restablecer</button>
@@ -1111,6 +1112,10 @@
                         <div class="lg:col-span-2">
                             <label for="pj-product" class="block text-xs font-medium text-slate-600 mb-1">Producto o referencia</label>
                             <input id="pj-product" type="text" maxlength="100" placeholder="Ej. Reno pequeño x 8" class="w-full border rounded-md p-2">
+                        </div>
+                        <div class="lg:col-span-2">
+                            <label for="pj-order-id" class="block text-xs font-medium text-slate-600 mb-1">Pedido asociado (opcional)</label>
+                            <select id="pj-order-id" class="w-full border rounded-md p-2 bg-white"><option value="">Sin pedido asociado</option></select>
                         </div>
                         <div class="lg:col-span-2">
                             <label for="pj-printer" class="block text-xs font-medium text-slate-600 mb-1">Impresora *</label>
@@ -1150,13 +1155,16 @@
                     </form>
                 </div>
 
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 mb-3">
                     <h3 class="text-lg font-bold text-slate-800">Cola e historial de impresión</h3>
-                    <select id="production-filter" class="border rounded-md p-2 bg-white text-sm sm:w-56">
-                        <option value="active">Pendientes e imprimiendo</option>
-                        <option value="all">Todos los registros</option>
-                        <option value="done">Terminadas, parciales y fallidas</option>
-                    </select>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="production-search" type="search" placeholder="Buscar placa o pedido..." class="border rounded-md p-2 bg-white text-sm sm:w-64">
+                        <select id="production-filter" class="border rounded-md p-2 bg-white text-sm sm:w-56">
+                            <option value="active">Pendientes e imprimiendo</option>
+                            <option value="all">Todos los registros</option>
+                            <option value="done">Terminadas, parciales y fallidas</option>
+                        </select>
+                    </div>
                 </div>
                 <div id="production-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
             </div>
@@ -1900,6 +1908,11 @@
                 }
             }
 
+            if (col === 'orders' && printJobs.some(job => job.orderId === id)) {
+                showToast('No se puede borrar este pedido mientras tenga placas de Producción vinculadas. Desvincúlalas primero para conservar la trazabilidad.', 'error');
+                return;
+            }
+
             if (col === 'products') {
                 const product = products.find(item => item.id === id);
                 const hasStock = Number(product?.stock || 0) > 0;
@@ -2440,7 +2453,22 @@
         }
 
         // ---------- PEDIDOS ----------
+        window.openOrderProduction = function(orderId) {
+            window.switchTab('production');
+            const search = document.getElementById('production-search');
+            const filter = document.getElementById('production-filter');
+            if (filter) filter.value = 'all';
+            if (search) {
+                search.value = String(orderId || '');
+                search.dispatchEvent(new Event('input', { bubbles: true }));
+                search.focus({ preventScroll: true });
+            } else {
+                updateProductionUI();
+            }
+        };
+
         function updateOrdersUI() {
+            updateProductionOrderOptions();
             const term = (document.getElementById('search-orders')?.value || '').trim().toLowerCase();
             const filter = document.getElementById('orders-filter-status')?.value || 'all';
             const sorted = orders.filter(order => {
@@ -2455,10 +2483,11 @@
             document.getElementById('table-orders').innerHTML = sorted.map(o => {
                 const isPaid = Number(o.amountPaid) >= Number(o.price);
                 const isDelivered = o.status === 'Entregado';
+                const linkedJobs = printJobs.filter(job => job.orderId === o.id);
                 return `
                 <tr class="border-b hover:bg-slate-50">
                     <td class="p-4 text-slate-500">${safeText(o.date)}</td>
-                    <td class="p-4 font-medium text-slate-800">${safeText(o.clientName)} <span class="block text-xs text-slate-500 font-normal">${safeText(o.description || '')}</span></td>
+                    <td class="p-4 font-medium text-slate-800">${safeText(o.clientName)} <span class="block text-xs text-slate-500 font-normal">${safeText(o.description || '')}</span>${linkedJobs.length ? '<button type="button" onclick="window.openOrderProduction(\'' + o.id + '\')" class="mt-1 text-xs font-semibold text-indigo-700 hover:underline">' + linkedJobs.length + ' placa(s) vinculada(s) · Ver producción</button>' : '<span class="block text-xs text-slate-400 mt-1">Sin producción vinculada</span>'}</td>
                     <td class="p-4 font-semibold">${Number(o.price).toFixed(2)} €</td>
                     <td class="p-4">
                         <span class="${isPaid ? 'text-green-600 font-bold' : 'text-orange-500'}">${Number(o.amountPaid).toFixed(2)} €</span>
@@ -2671,6 +2700,19 @@
             </div>`;
         }
 
+        function updateProductionOrderOptions() {
+            const select = document.getElementById('pj-order-id');
+            if (!select) return;
+            const current = select.value;
+            select.innerHTML = '<option value="">Sin pedido asociado</option>' + orders
+                .filter(order => order.status !== 'Entregado')
+                .slice()
+                .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+                .map(order => '<option value="' + safeText(order.id) + '">' + safeText(order.clientName || 'Pedido') + ' · ' + safeText(order.date || '') + '</option>')
+                .join('');
+            if (current && [...select.options].some(option => option.value === current)) select.value = current;
+        }
+
         function updateProductionMaterialOptions() {
             document.querySelectorAll('.pj-filament-material').forEach(select => {
                 const current = select.value || select.dataset.selectedMaterial || '';
@@ -2765,9 +2807,15 @@
                 <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="text-xs text-slate-500">Gramos reales (incluye fallidas)</p><p class="text-2xl font-bold text-slate-800">${actualGrams.toFixed(1)} g</p></div>`;
 
             const filter = document.getElementById('production-filter')?.value || 'active';
+            const term = (document.getElementById('production-search')?.value || '').trim().toLowerCase();
             let visible = [...printJobs].sort((a,b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
             if (filter === 'active') visible = visible.filter(j => ['En cola', 'Imprimiendo'].includes(j.status));
             if (filter === 'done') visible = visible.filter(j => ['Terminada', 'Parcial', 'Fallida'].includes(j.status));
+            if (term) visible = visible.filter(job => {
+                const linkedOrder = orders.find(order => order.id === job.orderId);
+                return [job.name, job.product, job.printer, job.orderId, linkedOrder?.clientName, linkedOrder?.description]
+                    .some(value => String(value || '').toLowerCase().includes(term));
+            });
 
             const list = document.getElementById('production-list');
             if (!visible.length) {
@@ -2776,6 +2824,7 @@
             }
             list.innerHTML = visible.map(j => {
                 const legacyMaterial = materials.find(m => m.id === j.materialId);
+                const linkedOrder = orders.find(order => order.id === j.orderId);
                 const filamentEntries = Array.isArray(j.materialsUsed) && j.materialsUsed.length
                     ? j.materialsUsed
                     : (j.materialId || j.materialName || j.color ? [{ materialId: j.materialId, materialName: j.materialName, color: j.color, estimatedGrams: j.estimatedGrams }] : []);
@@ -2789,7 +2838,7 @@
                 return `
                 <article class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
                     <div class="flex items-start justify-between gap-3 mb-3">
-                        <div class="min-w-0"><h4 class="font-bold text-slate-800 text-lg break-words">${safeText(j.name)}</h4><p class="text-xs text-slate-500 mt-1">${safeText(j.product || 'Sin referencia')} · ${dateText}</p></div>
+                        <div class="min-w-0"><h4 class="font-bold text-slate-800 text-lg break-words">${safeText(j.name)}</h4><p class="text-xs text-slate-500 mt-1">${safeText(j.product || 'Sin referencia')} · ${dateText}</p>${linkedOrder ? '<p class="text-xs text-indigo-700 mt-1"><i class="fa-solid fa-link mr-1"></i>Pedido: ' + safeText(linkedOrder.clientName || 'Sin cliente') + '</p>' : ''}</div>
                         <span class="text-xs font-semibold rounded-full px-2.5 py-1 whitespace-nowrap ${statusClass(j.status)}">${safeText(j.status || 'En cola')}</span>
                     </div>
                     <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm mb-3">
@@ -2806,6 +2855,7 @@
                         ${j.status === 'En cola' ? `<button onclick="window.startPrintJob('${j.id}')" class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-play mr-1"></i>Iniciar</button>` : ''}
                         ${['En cola','Imprimiendo'].includes(j.status) ? `<button onclick="window.recordPrintResult('${j.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-check mr-1"></i>Registrar resultado</button>` : ''}
                         <button onclick="window.calculatePrintJobCost('${j.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-calculator mr-1"></i>Calcular coste</button>
+                        ${linkedOrder ? '<button onclick="window.openOrderProduction(\'' + linkedOrder.id + '\')" class="border border-slate-300 text-sm px-3 py-2 rounded-md">Ver pedido</button>' : ''}
                         <button onclick="window.editPrintJob('${j.id}')" class="border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm px-3 py-2 rounded-md">Editar</button>
                         <button onclick="window.deletePrintJob('${j.id}')" class="text-red-500 hover:text-red-700 text-sm px-2 py-2 rounded-md" title="Eliminar registro"><i class="fa-solid fa-trash"></i></button>
                     </div>
@@ -2814,6 +2864,7 @@
         }
 
         document.getElementById('production-filter')?.addEventListener('change', updateProductionUI);
+        document.getElementById('production-search')?.addEventListener('input', updateProductionUI);
 
         document.getElementById('form-print-job')?.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -2838,6 +2889,7 @@
                 await addDoc(printJobsRef(), {
                     name: plateName,
                     product: document.getElementById('pj-product').value.trim(),
+                    orderId: document.getElementById('pj-order-id').value || null,
                     printer: printerName,
                     materialsUsed,
                     // Campos de compatibilidad para registros antiguos y resúmenes actuales.
@@ -2890,12 +2942,17 @@
             const j = printJobs.find(x => x.id === id);
             if (!j) return;
             const actual = durationParts(j.actualMinutes);
+            const orderOptions = '<option value="">Sin pedido asociado</option>' + orders
+                .filter(order => order.status !== 'Entregado' || order.id === j.orderId)
+                .map(order => '<option value="' + safeText(order.id) + '" ' + (order.id === j.orderId ? 'selected' : '') + '>' + safeText(order.clientName || 'Pedido') + ' · ' + safeText(order.date || '') + '</option>')
+                .join('');
             openModal(`
                 <h3 class="text-lg font-bold mb-1">${focusResult ? 'Registrar resultado de impresión' : 'Editar registro de producción'}</h3>
                 <p class="text-xs text-slate-500 mb-4">Los datos reales son opcionales cuando todavía no los tienes.</p>
                 <div class="space-y-3">
                     <div><label class="block text-xs text-slate-500 mb-1">Nombre de la placa</label><input id="epj-name" maxlength="100" value="${safeText(j.name)}" class="w-full border rounded-md p-2"></div>
                     <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Impresora</label><input id="epj-printer" maxlength="60" value="${safeText(j.printer)}" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Estado</label><select id="epj-status" class="w-full border rounded-md p-2 bg-white">${['En cola','Imprimiendo','Terminada','Parcial','Fallida'].map(s => `<option value="${s}" ${(focusResult ? (s === 'Terminada') : (j.status === s)) ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
+                    <div><label class="block text-xs text-slate-500 mb-1">Pedido asociado (opcional)</label><select id="epj-order-id" class="w-full border rounded-md p-2 bg-white">${orderOptions}</select></div>
                     <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Gramos reales de toda la placa</label><input id="epj-grams" type="number" min="0" step="0.1" value="${safeText(j.actualGrams ?? '')}" placeholder="g" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Tiempo real de máquina</label><div class="grid grid-cols-2 gap-1"><input id="epj-hours" type="number" min="0" step="1" value="${safeText(actual.h)}" placeholder="h" class="w-full border rounded-md p-2"><input id="epj-minutes" type="number" min="0" max="59" step="1" value="${safeText(actual.m)}" placeholder="min" class="w-full border rounded-md p-2"></div></div></div>
                     <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Preparación / retirada (min)</label><input id="epj-setup" type="number" min="0" step="1" value="${safeText(j.setupMinutes ?? '')}" placeholder="Tiempo humano" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Pintura / montaje / acabado (min)</label><input id="epj-finish" type="number" min="0" step="1" value="${safeText(j.finishMinutes ?? '')}" placeholder="Tiempo humano" class="w-full border rounded-md p-2"></div></div>
                     <div><label class="block text-xs text-slate-500 mb-1">Incidencias / observaciones</label><textarea id="epj-result-notes" rows="2" maxlength="500" class="w-full border rounded-md p-2" placeholder="Fallo de adhesión, cambio de filamento, pieza parcial…">${safeText(j.resultNotes || '')}</textarea></div>
@@ -2923,6 +2980,7 @@
             const patch = {
                 name: document.getElementById('epj-name').value.trim(),
                 printer: document.getElementById('epj-printer').value.trim(),
+                orderId: document.getElementById('epj-order-id').value || null,
                 status,
                 actualGrams,
                 actualMinutes,
@@ -3022,6 +3080,7 @@
                 document.getElementById('pc-status').className = 'rounded-lg border p-3 mt-4 text-sm bg-red-50 border-red-200 text-red-800';
                 priceCalcSet('explain', 'No se puede calcular un precio que cubra el coste con esta combinación de margen y comisión.');
                 window.currentPriceQuote = null;
+                document.getElementById('pc-create-order')?.setAttribute('disabled', 'disabled');
                 return;
             }
 
@@ -3067,9 +3126,115 @@
                 labor, other, reserve, directMarginActual, makerMargin, directProfit,
                 makerProfit, total: pvp * qty
             };
+            document.getElementById('pc-create-order')?.removeAttribute('disabled');
         }
 
-        // ---------- ENLACE PRODUCCIÓN -> CALCULADORA ----------
+        // ---------- CONVERSIÓN DE PRESUPUESTO A PEDIDO ----------
+        let quoteOrderSaving = false;
+
+        window.openQuoteOrderModal = function() {
+            const quote = window.currentPriceQuote;
+            if (!quote || !Number.isFinite(quote.total) || quote.total <= 0) {
+                showToast('Primero calcula un presupuesto válido.', 'error');
+                return;
+            }
+            if (currentPriceSource?.id) {
+                const linkedJob = printJobs.find(job => job.id === currentPriceSource.id);
+                if (linkedJob?.orderId) {
+                    showToast('Esta placa ya está vinculada a un pedido. Abre ese pedido para continuar.', 'error');
+                    return;
+                }
+            }
+            const defaultDescription = currentPriceSource?.name
+                ? currentPriceSource.name + ' · ' + quote.qty + ' ud(s).'
+                : quote.qty + ' ud(s) · ' + quote.grams + ' g por unidad';
+            openModal(`
+                <h3 class="text-lg font-bold mb-1">Convertir presupuesto en pedido</h3>
+                <p class="text-sm text-slate-500 mb-4">Se creará un pedido pendiente con el total calculado. No se registrará ningún cobro ni se descontará material.</p>
+                <div class="space-y-3">
+                    <div><label for="qorder-client" class="block text-xs font-medium text-slate-500 mb-1">Cliente / proyecto *</label><input id="qorder-client" type="text" maxlength="100" class="w-full border rounded-md p-2" placeholder="Nombre del cliente"></div>
+                    <div><label for="qorder-desc" class="block text-xs font-medium text-slate-500 mb-1">Descripción</label><input id="qorder-desc" type="text" maxlength="240" class="w-full border rounded-md p-2" value="${safeText(defaultDescription)}"></div>
+                    <div class="rounded-lg p-3 bg-slate-50 border border-slate-200">
+                        <div class="flex justify-between text-sm"><span class="text-slate-500">Unidades</span><strong>${quote.qty}</strong></div>
+                        <div class="flex justify-between text-sm mt-1"><span class="text-slate-500">Precio por unidad</span><strong>${priceCalcEuro(quote.pvp)}</strong></div>
+                        <div class="flex justify-between text-sm mt-2 pt-2 border-t border-slate-200"><span class="font-semibold">Total del pedido</span><strong class="text-lg">${priceCalcEuro(quote.total)}</strong></div>
+                    </div>
+                </div>
+                <div class="flex gap-2 mt-5">
+                    <button type="button" onclick="window.closeModal()" class="flex-1 border rounded-md py-2">Cancelar</button>
+                    <button type="button" id="qorder-save" onclick="window.saveQuoteAsOrder()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md py-2">Crear pedido</button>
+                </div>
+            `);
+            document.getElementById('qorder-client')?.focus();
+        };
+
+        window.saveQuoteAsOrder = async function() {
+            if (quoteOrderSaving) return;
+            const quote = window.currentPriceQuote;
+            const clientName = document.getElementById('qorder-client')?.value.trim() || '';
+            const description = document.getElementById('qorder-desc')?.value.trim() || '';
+            if (!quote || !Number.isFinite(quote.total) || quote.total <= 0 || !clientName) {
+                showToast('Indica el cliente y comprueba que el presupuesto sigue siendo válido.', 'error');
+                return;
+            }
+            if (!CURRENT_USER_ID) return;
+            quoteOrderSaving = true;
+            const saveButton = document.getElementById('qorder-save');
+            if (saveButton) saveButton.disabled = true;
+            const orderRef = doc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'orders'));
+            const now = new Date().toISOString();
+            const sourceJobId = currentPriceSource?.id || null;
+            const orderData = {
+                clientName,
+                description,
+                price: Number(quote.total),
+                amountPaid: 0,
+                paymentMethod: '',
+                status: 'Pendiente',
+                date: localDateISO(),
+                source: 'calculator',
+                quoteSnapshot: {
+                    units: Number(quote.qty),
+                    gramsPerUnit: Number(quote.grams),
+                    hoursPerUnit: Number(quote.hours),
+                    unitPrice: Number(quote.pvp),
+                    estimatedUnitCost: Number(quote.cost),
+                    total: Number(quote.total),
+                    sourcePrintJobId: sourceJobId
+                },
+                createdAt: now
+            };
+            try {
+                if (sourceJobId) {
+                    const sourceJobRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'printJobs', sourceJobId);
+                    await runTransaction(db, async (transaction) => {
+                        const jobSnap = await transaction.get(sourceJobRef);
+                        if (!jobSnap.exists()) throw new Error('La placa de producción ya no existe.');
+                        if (jobSnap.data().orderId) throw new Error('Esta placa ya está vinculada a otro pedido.');
+                        transaction.set(orderRef, orderData);
+                        transaction.update(sourceJobRef, { orderId: orderRef.id, updatedAt: now });
+                    });
+                } else {
+                    await addDoc(collection(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'orders'), orderData);
+                }
+                window.closeModal();
+                showToast('Presupuesto convertido en pedido. No se ha registrado ningún cobro.');
+                window.switchTab('orders');
+                const search = document.getElementById('search-orders');
+                if (search) {
+                    search.value = clientName;
+                    updateOrdersUI();
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('No se pudo crear el pedido: ' + err.message, 'error');
+                if (saveButton) saveButton.disabled = false;
+            } finally {
+                quoteOrderSaving = false;
+            }
+        };
+
+        // ---------- ENLACE PEDIDOS ↔ PRODUCCIÓN ----------
         let currentPriceSource = null;
 
         window.clearPriceSource = function() {
