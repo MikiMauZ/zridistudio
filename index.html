@@ -119,6 +119,205 @@
             border-color: var(--zri-gold);
         }
 
+        /* Navegación lateral ZRI: escritorio y adaptación compacta para móvil. */
+        #app-view > nav.zri-sidebar {
+            position: fixed;
+            inset: 0 auto 0 0;
+            width: 264px;
+            height: 100dvh;
+            min-height: 100vh;
+            z-index: 45;
+            display: flex;
+            flex-direction: column;
+            color: var(--zri-ink) !important;
+            background: var(--zri-surface) !important;
+            border-right: 1px solid var(--zri-line);
+            box-shadow: 5px 0 24px rgba(61, 49, 29, .045) !important;
+            backdrop-filter: none;
+        }
+        #app-view > nav.zri-sidebar:after { display: none; }
+        .zri-sidebar-inner {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+            padding: 1.35rem 1rem 1rem;
+        }
+        .zri-sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            padding: .25rem .25rem 1.35rem;
+            border-bottom: 1px solid var(--zri-line);
+            flex: 0 0 auto;
+        }
+        .zri-brand-mark {
+            display: grid;
+            place-items: center;
+            width: 42px;
+            height: 42px;
+            flex: 0 0 42px;
+            border-radius: 13px;
+            color: var(--zri-earth);
+            background: var(--zri-paper-deep);
+            font-size: 1.15rem;
+        }
+        .zri-sidebar .brand-lockup .brand-name { font-size: 1rem; letter-spacing: .12em; }
+        .zri-sidebar .brand-lockup .brand-tagline { font-size: .53rem; letter-spacing: .09em; line-height: 1.5; }
+        .zri-sidebar-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 1.15rem .1rem;
+            scrollbar-width: thin;
+            scrollbar-color: var(--zri-line) transparent;
+        }
+        .zri-nav-group { display: flex; flex-direction: column; gap: .25rem; margin-bottom: 1.45rem; }
+        .zri-nav-label {
+            padding: 0 .72rem .42rem;
+            color: var(--zri-heading);
+            font-size: .62rem;
+            line-height: 1.2;
+            font-weight: 700;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+        }
+        #app-view nav.zri-sidebar .zri-nav-group .tab-btn {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            min-height: 42px;
+            gap: .8rem;
+            padding: .65rem .78rem !important;
+            text-align: left;
+            white-space: nowrap;
+            border-radius: 10px !important;
+            border: 1px solid transparent;
+            color: var(--zri-muted) !important;
+            background: transparent !important;
+            font-size: .82rem !important;
+            font-weight: 600 !important;
+            box-shadow: none !important;
+        }
+        #app-view nav.zri-sidebar .zri-nav-group .tab-btn > i {
+            display: inline-flex;
+            justify-content: center;
+            width: 18px;
+            flex: 0 0 18px;
+            color: var(--zri-heading);
+            font-size: .92rem;
+        }
+        #app-view nav.zri-sidebar .zri-nav-group .tab-btn:hover:not(.active) {
+            color: var(--zri-earth-deep) !important;
+            background: var(--zri-paper) !important;
+        }
+        #app-view nav.zri-sidebar .zri-nav-group .tab-btn:hover:not(.active) > i { color: var(--zri-earth); }
+        #app-view nav.zri-sidebar .zri-nav-group .tab-btn.active {
+            color: var(--zri-earth-deep) !important;
+            background: #F1EDE4 !important;
+            border-color: #E5DCCB;
+            box-shadow: inset 3px 0 0 var(--zri-earth) !important;
+        }
+        #app-view nav.zri-sidebar .zri-nav-group .tab-btn.active > i { color: var(--zri-earth); }
+        .zri-sidebar-footer {
+            display: grid;
+            gap: .4rem;
+            padding-top: .9rem;
+            border-top: 1px solid var(--zri-line);
+            flex: 0 0 auto;
+        }
+        #app-view nav.zri-sidebar .zri-sidebar-footer button {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            width: 100%;
+            padding: .6rem .78rem;
+            border: 1px solid transparent;
+            border-radius: 9px;
+            color: var(--zri-muted) !important;
+            background: transparent !important;
+            text-align: left;
+            font-size: .76rem;
+        }
+        #app-view nav.zri-sidebar .zri-sidebar-footer button:hover {
+            color: var(--zri-earth-deep) !important;
+            background: var(--zri-paper) !important;
+            border-color: var(--zri-line);
+        }
+        #app-view > main {
+            width: auto;
+            max-width: 1440px;
+            margin: 0 auto 0 264px;
+            padding: 2rem clamp(1.25rem, 3vw, 3rem);
+        }
+        @media (max-width: 900px) {
+            #app-view > nav.zri-sidebar {
+                position: sticky;
+                inset: auto;
+                width: 100%;
+                height: auto;
+                min-height: 0;
+                border-right: 0;
+                border-bottom: 1px solid var(--zri-line);
+                box-shadow: 0 3px 16px rgba(61, 49, 29, .045) !important;
+            }
+            .zri-sidebar-inner { height: auto; padding: .7rem .85rem .55rem; }
+            .zri-sidebar-brand { padding: .1rem .15rem .65rem; border-bottom: 0; }
+            .zri-brand-mark { width: 36px; height: 36px; flex-basis: 36px; border-radius: 10px; }
+            .zri-sidebar .brand-lockup .brand-name { font-size: .92rem; }
+            .zri-sidebar .brand-lockup .brand-tagline { font-size: .5rem; }
+            .zri-sidebar-scroll {
+                display: flex;
+                gap: .9rem;
+                overflow-x: auto;
+                overflow-y: hidden;
+                padding: .45rem 0 .25rem;
+            }
+            .zri-nav-group {
+                flex: 0 0 auto;
+                flex-direction: row;
+                align-items: center;
+                gap: .25rem;
+                margin: 0;
+            }
+            .zri-nav-label { display: none; }
+            #app-view nav.zri-sidebar .zri-nav-group .tab-btn {
+                width: auto;
+                min-height: 38px;
+                gap: .45rem;
+                padding: .5rem .72rem !important;
+                border-radius: 999px !important;
+                font-size: .76rem !important;
+            }
+            #app-view nav.zri-sidebar .zri-nav-group .tab-btn.active { box-shadow: 0 2px 6px rgba(130,113,83,.12) !important; }
+            .zri-sidebar-footer {
+                position: absolute;
+                top: .7rem;
+                right: .85rem;
+                display: flex;
+                gap: .3rem;
+                padding: 0;
+                border: 0;
+            }
+            #app-view nav.zri-sidebar .zri-sidebar-footer button {
+                width: 36px;
+                height: 36px;
+                justify-content: center;
+                padding: .45rem;
+                border: 1px solid var(--zri-line);
+                background: var(--zri-paper) !important;
+                border-radius: 9px;
+                font-size: .85rem;
+            }
+            #app-view nav.zri-sidebar .zri-sidebar-footer button span { display: none; }
+            #app-view > main {
+                width: auto;
+                max-width: 1440px;
+                margin: 0 auto;
+                padding: 1.25rem 1rem;
+            }
+        }
+
         #app-view > main { max-width: 1440px; padding-top: 2rem; }
         .view-section > h2 {
             color: var(--zri-heading) !important;
@@ -370,36 +569,43 @@
 
     <!-- APLICACIÓN PRINCIPAL -->
     <div id="app-view" class="hidden">
-        <!-- Navegación -->
-        <nav class="bg-indigo-900 text-white shadow-md sticky top-0 z-40">
-            <div class="max-w-7xl mx-auto px-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between py-3 sm:h-16 gap-3">
-                    <div class="flex items-center space-x-3">
-                        <i class="fa-solid fa-cube text-xl" aria-hidden="true"></i>
-                        <div class="brand-lockup">
-                            <span class="brand-name">ZRI D STUDIO</span>
-                            <span class="brand-tagline">Taller artesanal 3D · Amor en capas</span>
-                        </div>
+        <!-- Navegación lateral -->
+        <nav class="zri-sidebar" aria-label="Navegación principal">
+            <div class="zri-sidebar-inner">
+                <div class="zri-sidebar-brand">
+                    <div class="zri-brand-mark"><i class="fa-solid fa-cube" aria-hidden="true"></i></div>
+                    <div class="brand-lockup">
+                        <span class="brand-name">ZRI D STUDIO</span>
+                        <span class="brand-tagline">Taller artesanal 3D · Amor en capas</span>
                     </div>
-                    <div class="flex flex-wrap gap-1 items-center">
-                        <button onclick="switchTab('dashboard')" class="tab-btn active px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-dashboard">Resumen</button>
-                        <button onclick="switchTab('inventory')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-inventory">Bobinas</button>
-                        <button onclick="switchTab('catalog')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-catalog">Stock</button>
-                        <button onclick="switchTab('sales')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-sales">Ventas</button>
-                        <button onclick="switchTab('orders')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-orders">Pedidos</button>
-                        <button onclick="switchTab('production')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-production"><i class="fa-solid fa-print mr-1"></i>Producción</button>
-                        <button onclick="switchTab('calculator')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-calculator"><i class="fa-solid fa-calculator mr-1"></i>Calculadora</button>
-                        <button onclick="switchTab('ideas')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-ideas">Ideas</button>
-                        <button onclick="switchTab('expenses')" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium transition-colors" id="tab-expenses">Gastos</button>
+                </div>
 
-                        <div class="w-px h-6 bg-indigo-700 mx-2 hidden sm:block"></div>
-                        <button id="btn-backup" title="Descargar copia de seguridad (JSON)" class="text-indigo-200 hover:text-white transition-colors p-1.5">
-                            <i class="fa-solid fa-download"></i>
-                        </button>
-                        <button id="btn-logout" class="ml-1 text-indigo-200 hover:text-white transition-colors p-1.5" title="Cerrar sesión">
-                            <i class="fa-solid fa-arrow-right-from-bracket"></i>
-                        </button>
+                <div class="zri-sidebar-scroll">
+                    <div class="zri-nav-group">
+                        <span class="zri-nav-label">Panel</span>
+                        <button onclick="switchTab('dashboard')" class="tab-btn active" id="tab-dashboard"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span>Resumen</span></button>
                     </div>
+
+                    <div class="zri-nav-group">
+                        <span class="zri-nav-label">Taller</span>
+                        <button onclick="switchTab('inventory')" class="tab-btn" id="tab-inventory"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Bobinas</span></button>
+                        <button onclick="switchTab('catalog')" class="tab-btn" id="tab-catalog"><i class="fa-solid fa-box-open" aria-hidden="true"></i><span>Stock</span></button>
+                        <button onclick="switchTab('production')" class="tab-btn" id="tab-production"><i class="fa-solid fa-print" aria-hidden="true"></i><span>Producción</span></button>
+                        <button onclick="switchTab('calculator')" class="tab-btn" id="tab-calculator"><i class="fa-solid fa-calculator" aria-hidden="true"></i><span>Calculadora</span></button>
+                        <button onclick="switchTab('ideas')" class="tab-btn" id="tab-ideas"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i><span>Ideas</span></button>
+                    </div>
+
+                    <div class="zri-nav-group">
+                        <span class="zri-nav-label">Gestión</span>
+                        <button onclick="switchTab('sales')" class="tab-btn" id="tab-sales"><i class="fa-solid fa-receipt" aria-hidden="true"></i><span>Ventas</span></button>
+                        <button onclick="switchTab('orders')" class="tab-btn" id="tab-orders"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i><span>Pedidos</span></button>
+                        <button onclick="switchTab('expenses')" class="tab-btn" id="tab-expenses"><i class="fa-solid fa-wallet" aria-hidden="true"></i><span>Gastos</span></button>
+                    </div>
+                </div>
+
+                <div class="zri-sidebar-footer">
+                    <button id="btn-backup" title="Descargar copia de seguridad (JSON)"><i class="fa-solid fa-download" aria-hidden="true"></i><span>Copia de seguridad</span></button>
+                    <button id="btn-logout" title="Cerrar sesión"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Cerrar sesión</span></button>
                 </div>
             </div>
         </nav>
