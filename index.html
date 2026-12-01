@@ -823,9 +823,16 @@
                     </form>
                 </div>
 
-                <div class="mb-4 relative">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
-                    <input type="text" id="search-inventory" placeholder="Buscar bobina por nombre, color o tipo (ej. PLA, negro, seda)..." class="w-full border border-slate-300 rounded-md py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow shadow-sm">
+                <div class="mb-4 flex flex-col sm:flex-row gap-2">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
+                        <input type="text" id="search-inventory" placeholder="Buscar bobina por nombre, color o tipo (ej. PLA, negro, seda)..." class="w-full border border-slate-300 rounded-md py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow shadow-sm">
+                    </div>
+                    <select id="inventory-filter" class="border rounded-md p-2.5 bg-white sm:w-56" aria-label="Filtrar bobinas por nivel de stock">
+                        <option value="all">Todas las bobinas</option>
+                        <option value="low">Stock bajo · Menos del 20%</option>
+                        <option value="empty">Agotadas · 0 g</option>
+                    </select>
                 </div>
 
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
@@ -1472,11 +1479,17 @@
             updateProductionMaterialOptions();
 
             const searchTerm = (document.getElementById('search-inventory')?.value || '').toLowerCase();
-            const filteredMaterials = materials.filter(m =>
-                (m.name && m.name.toLowerCase().includes(searchTerm)) ||
-                (m.color && m.color.toLowerCase().includes(searchTerm)) ||
-                (m.type && m.type.toLowerCase().includes(searchTerm))
-            );
+            const stockFilter = document.getElementById('inventory-filter')?.value || 'all';
+            const filteredMaterials = materials.filter(m => {
+                const textMatch = !searchTerm ||
+                    [m.name, m.color, m.type].some(value => String(value || '').toLowerCase().includes(searchTerm));
+                const current = Number(m.currentWeight);
+                const total = Number(m.totalWeight);
+                const empty = Number.isFinite(current) && current <= 0;
+                const low = Number.isFinite(current) && current >= 0 && Number.isFinite(total) && total > 0 && current / total < 0.2;
+                const stockMatch = stockFilter === 'low' ? low : stockFilter === 'empty' ? empty : true;
+                return textMatch && stockMatch;
+            });
 
             document.getElementById('table-materials').innerHTML = filteredMaterials.map(m => `
                 <tr class="border-b hover:bg-slate-50">
@@ -1492,6 +1505,7 @@
             `).join('') || `<tr><td colspan="5" class="p-8 text-center text-slate-500">No se encontraron bobinas que coincidan con la búsqueda.</td></tr>`;
         }
         document.getElementById('search-inventory')?.addEventListener('input', updateMaterialUI);
+        document.getElementById('inventory-filter')?.addEventListener('change', updateMaterialUI);
 
         window.editMaterial = function(id) {
             const m = materials.find(x => x.id === id);
@@ -2311,7 +2325,7 @@
                 alerts.push({
                     icon: 'fa-layer-group', title: (material.name || 'Bobina') + (material.color ? ' · ' + material.color : ''),
                     detail: current.toFixed(0) + ' g disponibles · menos del 20% de la bobina',
-                    tab: 'inventory', target: 'search-inventory', value: material.name || '', tone: 'warning'
+                    tab: 'inventory', target: 'search-inventory', value: material.name || '', resetFilter: 'inventory-filter', tone: 'warning'
                 });
             });
             if (data.unpaidOrders.length) alerts.push({
@@ -2325,7 +2339,7 @@
             if (count) count.textContent = alerts.length ? alerts.length + ' aviso(s)' : 'Todo al día';
             if (!target) return;
             target.innerHTML = alerts.length ? alerts.slice(0, 8).map(alert => `
-                <button type="button" class="dashboard-alert-row" data-dashboard-tab="${alert.tab}" data-dashboard-target="${alert.target}" data-dashboard-value="${safeText(alert.value)}">
+                <button type="button" class="dashboard-alert-row" data-dashboard-tab="${alert.tab}" data-dashboard-target="${alert.target}" data-dashboard-value="${safeText(alert.value)}" ${alert.resetFilter ? 'data-dashboard-reset-filter="' + alert.resetFilter + '"' : ''}>
                     <span class="dashboard-alert-icon ${alert.tone}"><i class="fa-solid ${alert.icon}"></i></span>
                     <span class="min-w-0 flex-1 text-left"><strong class="block text-sm text-slate-800 truncate">${safeText(alert.title)}</strong><span class="block text-xs text-slate-500">${safeText(alert.detail)}</span></span>
                     <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
@@ -2364,8 +2378,10 @@
             }));
             printJobs.forEach(item => entries.push({
                 date: item.updatedAt || item.createdAt, title: item.name || 'Trabajo de producción',
-                detail: 'Producción · ' + (item.status || 'En cola'),
-                icon: 'fa-print', tab: 'production', target: 'production-filter', value: 'all'
+                detail: item.stockPostedAt
+                    ? 'Producción · +' + Number(item.stockPostedUnits || 0) + ' unidades incorporadas al stock'
+                    : 'Producción · ' + (item.status || 'En cola'),
+                icon: item.stockPostedAt ? 'fa-boxes-stacked' : 'fa-print', tab: 'production', target: 'production-filter', value: 'all'
             }));
             ideas.forEach(item => entries.push({
                 date: item.date, title: item.title || 'Idea',
@@ -2393,6 +2409,11 @@
             const tabId = action.dataset.dashboardTab;
             if (!tabId) return;
             window.switchTab(tabId);
+            const resetFilter = action.dataset.dashboardResetFilter ? document.getElementById(action.dataset.dashboardResetFilter) : null;
+            if (resetFilter) {
+                resetFilter.value = 'all';
+                resetFilter.dispatchEvent(new Event('change', { bubbles: true }));
+            }
             const targetId = action.dataset.dashboardTarget;
             const control = targetId ? document.getElementById(targetId) : null;
             if (control) {
@@ -2428,7 +2449,7 @@
                     <span class="dashboard-stat-icon"><i class="fa-solid fa-clipboard-list"></i></span>
                     <span class="dashboard-stat-copy"><strong>${operations.pendingOrders.length}</strong><span>Pedidos pendientes</span><small>Por entregar</small></span>
                 </button>
-                <button type="button" class="dashboard-stat-card" data-dashboard-tab="inventory">
+                <button type="button" class="dashboard-stat-card" data-dashboard-tab="inventory" data-dashboard-target="inventory-filter" data-dashboard-value="low">
                     <span class="dashboard-stat-icon"><i class="fa-solid fa-layer-group"></i></span>
                     <span class="dashboard-stat-copy"><strong>${operations.lowMaterials.length}</strong><span>Bobinas bajas</span><small>Menos del 20% restante</small></span>
                 </button>
