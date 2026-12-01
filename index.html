@@ -1433,6 +1433,7 @@
             unsubOrders = onSnapshot(ordersRef, (snap) => {
                 orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 updateOrdersUI();
+                updateProductionUI();
                 updateDashboard();
                 markLoaded('orders');
             }, (err) => { console.error(err); markLoaded('orders'); showToast('Error al cargar pedidos', 'error'); });
@@ -1447,6 +1448,7 @@
             unsubPrintJobs = onSnapshot(printJobsRef, (snap) => {
                 printJobs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 updateProductionUI();
+                updateOrdersUI();
                 updateDashboard();
                 markLoaded('printJobs');
             }, (err) => { console.error(err); markLoaded('printJobs'); showToast('No se pudo cargar Producción. Revisa los permisos de Firestore para printJobs.', 'error'); });
