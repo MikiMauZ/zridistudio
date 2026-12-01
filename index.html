@@ -1118,6 +1118,10 @@
                             <select id="pj-order-id" class="w-full border rounded-md p-2 bg-white"><option value="">Sin pedido asociado</option></select>
                         </div>
                         <div class="lg:col-span-2">
+                            <label for="pj-product-id" class="block text-xs font-medium text-slate-600 mb-1">Producto del catálogo (opcional)</label>
+                            <select id="pj-product-id" class="w-full border rounded-md p-2 bg-white"><option value="">Sin producto vinculado</option></select>
+                        </div>
+                        <div class="lg:col-span-2">
                             <label for="pj-printer" class="block text-xs font-medium text-slate-600 mb-1">Impresora *</label>
                             <input required id="pj-printer" type="text" maxlength="60" list="printer-suggestions" placeholder="Ej. AD5X, Kobra 4, M5 Pro…" class="w-full border rounded-md p-2">
                             <datalist id="printer-suggestions"><option value="AD5X"><option value="Anycubic Kobra 4"><option value="M5 Pro"></datalist>
@@ -1421,6 +1425,7 @@
             unsubProducts = onSnapshot(prodRef, (snap) => {
                 products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 updateCatalogUI();
+                updateProductionUI();
                 updateDashboard();
                 markLoaded('products');
             }, (err) => { console.error(err); markLoaded('products'); showToast('Error al cargar catálogo', 'error'); });
@@ -1755,6 +1760,7 @@
 
         // ---------- CATÁLOGO ----------
         function updateCatalogUI() {
+            updateProductionProductOptions();
             const term = (document.getElementById('search-catalog')?.value || '').toLowerCase();
             const filtered = products.filter(p => (p.name || '').toLowerCase().includes(term));
 
@@ -1843,13 +1849,14 @@
                 const historicalSales = sales.filter(item => item.productId === id ||
                     (currentProduct && item.isFromStock && !item.productId && item.projectName === 'Venta Stock: ' + currentProduct.name)
                 );
+                const historicalProduction = printJobs.filter(job => job.productId === id);
                 const hasStock = Number(currentProduct?.stock || 0) > 0;
                 const recipeChanged = currentProduct && (
                     materialId !== currentProduct.materialId ||
                     weight !== Number(currentProduct.weight) ||
                     hours !== Number(currentProduct.hours || 0)
                 );
-                if ((hasStock || historicalSales.length > 0) && recipeChanged) {
+                if ((hasStock || historicalSales.length > 0 || historicalProduction.length > 0) && recipeChanged) {
                     showToast('Este producto tiene stock o ventas antiguas. No cambies bobina, gramos u horas; crea otro producto para una receta nueva.', 'error');
                     return;
                 }
@@ -1921,8 +1928,9 @@
                 const hasSales = sales.some(item => item.productId === id ||
                     (product && item.projectName === 'Venta Stock: ' + product.name)
                 );
-                if (hasStock || hasSales) {
-                    showToast('No se puede borrar este producto mientras tenga stock o ventas asociadas. Pon el stock a cero y consérvalo para mantener el histórico.', 'error');
+                const hasProduction = printJobs.some(job => job.productId === id);
+                if (hasStock || hasSales || hasProduction) {
+                    showToast('No se puede borrar este producto mientras tenga stock, ventas o placas de Producción asociadas. Consérvalo para mantener el histórico.', 'error');
                     return;
                 }
             }
@@ -2847,6 +2855,24 @@
             </div>`;
         }
 
+        function updateProductionProductOptions() {
+            const select = document.getElementById('pj-product-id');
+            if (!select) return;
+            const current = select.value;
+            select.innerHTML = '<option value="">Sin producto vinculado</option>' + products
+                .slice()
+                .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es'))
+                .map(product => '<option value="' + safeText(product.id) + '">' + safeText(product.name || 'Producto') + '</option>')
+                .join('');
+            if (current && [...select.options].some(option => option.value === current)) select.value = current;
+        }
+
+        document.getElementById('pj-product-id')?.addEventListener('change', () => {
+            const selected = products.find(product => product.id === document.getElementById('pj-product-id').value);
+            const productInput = document.getElementById('pj-product');
+            if (selected && productInput && !productInput.value.trim()) productInput.value = selected.name || '';
+        });
+
         function updateProductionOrderOptions() {
             const select = document.getElementById('pj-order-id');
             if (!select) return;
@@ -2960,7 +2986,8 @@
             if (filter === 'done') visible = visible.filter(j => ['Terminada', 'Parcial', 'Fallida'].includes(j.status));
             if (term) visible = visible.filter(job => {
                 const linkedOrder = orders.find(order => order.id === job.orderId);
-                return [job.name, job.product, job.printer, job.orderId, linkedOrder?.clientName, linkedOrder?.description]
+                const linkedProduct = products.find(product => product.id === job.productId);
+                return [job.name, job.product, job.printer, job.orderId, linkedOrder?.clientName, linkedOrder?.description, linkedProduct?.name]
                     .some(value => String(value || '').toLowerCase().includes(term));
             });
 
@@ -2972,6 +2999,7 @@
             list.innerHTML = visible.map(j => {
                 const legacyMaterial = materials.find(m => m.id === j.materialId);
                 const linkedOrder = orders.find(order => order.id === j.orderId);
+                const linkedProduct = products.find(product => product.id === j.productId);
                 const filamentEntries = Array.isArray(j.materialsUsed) && j.materialsUsed.length
                     ? j.materialsUsed
                     : (j.materialId || j.materialName || j.color ? [{ materialId: j.materialId, materialName: j.materialName, color: j.color, estimatedGrams: j.estimatedGrams }] : []);
@@ -2985,7 +3013,7 @@
                 return `
                 <article class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
                     <div class="flex items-start justify-between gap-3 mb-3">
-                        <div class="min-w-0"><h4 class="font-bold text-slate-800 text-lg break-words">${safeText(j.name)}</h4><p class="text-xs text-slate-500 mt-1">${safeText(j.product || 'Sin referencia')} · ${dateText}</p>${linkedOrder ? '<p class="text-xs text-indigo-700 mt-1"><i class="fa-solid fa-link mr-1"></i>Pedido: ' + safeText(linkedOrder.clientName || 'Sin cliente') + '</p>' : ''}</div>
+                        <div class="min-w-0"><h4 class="font-bold text-slate-800 text-lg break-words">${safeText(j.name)}</h4><p class="text-xs text-slate-500 mt-1">${safeText(j.product || 'Sin referencia')} · ${dateText}</p>${linkedProduct ? '<p class="text-xs text-slate-600 mt-1">Producto: ' + safeText(linkedProduct.name) + '</p>' : ''}${linkedOrder ? '<p class="text-xs text-indigo-700 mt-1"><i class="fa-solid fa-link mr-1"></i>Pedido: ' + safeText(linkedOrder.clientName || 'Sin cliente') + '</p>' : ''}</div>
                         <span class="text-xs font-semibold rounded-full px-2.5 py-1 whitespace-nowrap ${statusClass(j.status)}">${safeText(j.status || 'En cola')}</span>
                     </div>
                     <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm mb-3">
@@ -3003,6 +3031,8 @@
                         ${['En cola','Imprimiendo'].includes(j.status) ? `<button onclick="window.recordPrintResult('${j.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-check mr-1"></i>Registrar resultado</button>` : ''}
                         <button onclick="window.calculatePrintJobCost('${j.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-calculator mr-1"></i>Calcular coste</button>
                         ${linkedOrder ? '<button onclick="window.openOrderProduction(\'' + linkedOrder.id + '\')" class="border border-slate-300 text-sm px-3 py-2 rounded-md">Ver pedido</button>' : ''}
+                        ${['Terminada','Parcial'].includes(j.status) && j.productId && !j.stockPostedAt ? '<button onclick="window.openPostPrintJobToStock(\'' + j.id + '\')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-boxes-stacked mr-1"></i>Pasar a stock</button>' : ''}
+                        ${j.stockPostedAt ? '<span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-2">Stock actualizado: +' + Number(j.stockPostedUnits || 0) + ' uds.</span>' : ''}
                         <button onclick="window.editPrintJob('${j.id}')" class="border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm px-3 py-2 rounded-md">Editar</button>
                         <button onclick="window.deletePrintJob('${j.id}')" class="text-red-500 hover:text-red-700 text-sm px-2 py-2 rounded-md" title="Eliminar registro"><i class="fa-solid fa-trash"></i></button>
                     </div>
@@ -3037,6 +3067,7 @@
                     name: plateName,
                     product: document.getElementById('pj-product').value.trim(),
                     orderId: document.getElementById('pj-order-id').value || null,
+                    productId: document.getElementById('pj-product-id').value || null,
                     printer: printerName,
                     materialsUsed,
                     // Campos de compatibilidad para registros antiguos y resúmenes actuales.
@@ -3093,13 +3124,16 @@
                 .filter(order => order.status !== 'Entregado' || order.id === j.orderId)
                 .map(order => '<option value="' + safeText(order.id) + '" ' + (order.id === j.orderId ? 'selected' : '') + '>' + safeText(order.clientName || 'Pedido') + ' · ' + safeText(order.date || '') + '</option>')
                 .join('');
+            const productOptions = '<option value="">Sin producto vinculado</option>' + products
+                .map(product => '<option value="' + safeText(product.id) + '" ' + (product.id === j.productId ? 'selected' : '') + '>' + safeText(product.name || 'Producto') + '</option>')
+                .join('');
             openModal(`
                 <h3 class="text-lg font-bold mb-1">${focusResult ? 'Registrar resultado de impresión' : 'Editar registro de producción'}</h3>
                 <p class="text-xs text-slate-500 mb-4">Los datos reales son opcionales cuando todavía no los tienes.</p>
                 <div class="space-y-3">
                     <div><label class="block text-xs text-slate-500 mb-1">Nombre de la placa</label><input id="epj-name" maxlength="100" value="${safeText(j.name)}" class="w-full border rounded-md p-2"></div>
                     <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Impresora</label><input id="epj-printer" maxlength="60" value="${safeText(j.printer)}" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Estado</label><select id="epj-status" class="w-full border rounded-md p-2 bg-white">${['En cola','Imprimiendo','Terminada','Parcial','Fallida'].map(s => `<option value="${s}" ${(focusResult ? (s === 'Terminada') : (j.status === s)) ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
-                    <div><label class="block text-xs text-slate-500 mb-1">Pedido asociado (opcional)</label><select id="epj-order-id" class="w-full border rounded-md p-2 bg-white">${orderOptions}</select></div>
+                    <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Pedido asociado</label><select id="epj-order-id" class="w-full border rounded-md p-2 bg-white">${orderOptions}</select></div><div><label class="block text-xs text-slate-500 mb-1">Producto del catálogo</label><select id="epj-product-id" class="w-full border rounded-md p-2 bg-white">${productOptions}</select></div></div>
                     <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Gramos reales de toda la placa</label><input id="epj-grams" type="number" min="0" step="0.1" value="${safeText(j.actualGrams ?? '')}" placeholder="g" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Tiempo real de máquina</label><div class="grid grid-cols-2 gap-1"><input id="epj-hours" type="number" min="0" step="1" value="${safeText(actual.h)}" placeholder="h" class="w-full border rounded-md p-2"><input id="epj-minutes" type="number" min="0" max="59" step="1" value="${safeText(actual.m)}" placeholder="min" class="w-full border rounded-md p-2"></div></div></div>
                     <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs text-slate-500 mb-1">Preparación / retirada (min)</label><input id="epj-setup" type="number" min="0" step="1" value="${safeText(j.setupMinutes ?? '')}" placeholder="Tiempo humano" class="w-full border rounded-md p-2"></div><div><label class="block text-xs text-slate-500 mb-1">Pintura / montaje / acabado (min)</label><input id="epj-finish" type="number" min="0" step="1" value="${safeText(j.finishMinutes ?? '')}" placeholder="Tiempo humano" class="w-full border rounded-md p-2"></div></div>
                     <div><label class="block text-xs text-slate-500 mb-1">Incidencias / observaciones</label><textarea id="epj-result-notes" rows="2" maxlength="500" class="w-full border rounded-md p-2" placeholder="Fallo de adhesión, cambio de filamento, pieza parcial…">${safeText(j.resultNotes || '')}</textarea></div>
@@ -3123,11 +3157,17 @@
                 showToast('Los valores reales no pueden ser negativos.', 'error'); return;
             }
             const status = document.getElementById('epj-status').value;
+            const nextProductId = document.getElementById('epj-product-id').value || null;
+            if (j.stockPostedAt && (nextProductId !== (j.productId || null) || status !== j.status || actualGrams !== (j.actualGrams ?? null))) {
+                showToast('Esta placa ya se incorporó al stock. No puedes cambiar su producto, estado ni consumo real sin revertir primero el movimiento.', 'error');
+                return;
+            }
             const now = new Date().toISOString();
             const patch = {
                 name: document.getElementById('epj-name').value.trim(),
                 printer: document.getElementById('epj-printer').value.trim(),
                 orderId: document.getElementById('epj-order-id').value || null,
+                productId: nextProductId,
                 status,
                 actualGrams,
                 actualMinutes,
@@ -3148,6 +3188,11 @@
         };
 
         window.deletePrintJob = async function(id) {
+            const existingJob = printJobs.find(job => job.id === id);
+            if (existingJob?.stockPostedAt) {
+                showToast('Esta placa ya ha generado unidades en stock. No se puede borrar sin revertir antes ese movimiento.', 'error');
+                return;
+            }
             if (!window.confirm('¿Eliminar este registro de producción? Esta acción no se puede deshacer.')) return;
             try {
                 await deleteDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'printJobs', id));
