@@ -2680,9 +2680,7 @@
                             <p class="text-xs text-slate-400 mt-1">Si corriges este importe, se guardará como ajuste en el historial.</p>
                         </div>
                     </div>
-                    <select id="eo-payment" class="w-full border rounded-md p-2 bg-white">
-                        ${['Efectivo','Tarjeta','Bizum / Transferencia'].map(p => `<option value="${p.split(' ')[0]}" ${(o.paymentMethod || 'Efectivo').includes(p.split(' ')[0]) ? 'selected' : ''}>${p}</option>`).join('')}
-                    </select>
+                    <p class="text-xs text-slate-500">Los métodos de pago se registran en cada cobro. Consulta «Pagos» para ver el historial o usa «Registrar cobro» para añadir uno nuevo.</p>
                     <select id="eo-status" class="w-full border rounded-md p-2 bg-white">
                         <option value="Pendiente" ${o.status === 'Pendiente' ? 'selected' : ''}>Pendiente de entrega</option>
                         <option value="Entregado" ${o.status === 'Entregado' ? 'selected' : ''}>Entregado</option>
