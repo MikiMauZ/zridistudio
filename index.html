@@ -1766,8 +1766,25 @@
 
             document.getElementById('catalog-cards').innerHTML = filtered.map(p => {
                 const m = materials.find(x => x.id === p.materialId);
+                const productionRecipe = Array.isArray(p.productionRecipe) ? p.productionRecipe : [];
+                const productionRecipeValid = productionRecipe.length > 0 && productionRecipe.every(item => {
+                    const referenceCost = Number(item.referenceCost);
+                    const totalWeight = Number(item.totalWeight);
+                    const gramsPerUnit = Number(item.gramsPerUnit);
+                    return Number.isFinite(referenceCost) && referenceCost >= 0 && Number.isFinite(totalWeight) && totalWeight > 0 && Number.isFinite(gramsPerUnit) && gramsPerUnit > 0;
+                });
+                const matCostFromProductionRecipe = productionRecipeValid
+                    ? productionRecipe.reduce((sum, item) => sum + Number(item.gramsPerUnit) * Number(item.referenceCost) / Number(item.totalWeight), 0)
+                    : null;
+                const productionRecipeText = productionRecipeValid
+                    ? productionRecipe.map(item => (item.name || item.color || 'Filamento') + ' ' + Number(item.gramsPerUnit).toFixed(1) + ' g').join(' / ')
+                    : '';
+                const productionRecipeTotalGrams = productionRecipeValid
+                    ? productionRecipe.reduce((sum, item) => sum + Number(item.gramsPerUnit), 0)
+                    : 0;
                 const productionReferenceCost = m ? Number(m.referenceCost ?? m.cost ?? 0) : 0;
-                const matCost = (m && m.totalWeight > 0 && Number.isFinite(productionReferenceCost)) ? (productionReferenceCost / m.totalWeight) * p.weight : 0;
+                const legacyMaterialCost = (m && m.totalWeight > 0 && Number.isFinite(productionReferenceCost)) ? (productionReferenceCost / m.totalWeight) * p.weight : 0;
+                const matCost = productionRecipeValid ? matCostFromProductionRecipe : legacyMaterialCost;
                 const profit = p.price - matCost;
                 const currentStock = Number(p.stock || 0);
 
@@ -1782,9 +1799,9 @@
                         </div>
                     </div>
                     <div class="text-sm text-slate-500 mb-4 flex-grow">
-                        <p><i class="fa-solid fa-weight-hanging w-4"></i> ${safeText(p.weight)}g (${safeText(m ? m.color : '?')})</p>
+                        <p><i class="fa-solid fa-weight-hanging w-4"></i> ${productionRecipeValid ? 'Receta: ' + safeText(productionRecipeText) + ' · ' + productionRecipeTotalGrams.toFixed(1) + ' g' : safeText(p.weight) + 'g (' + safeText(m ? m.color : '?') + ')'}</p>
                         <p><i class="fa-regular fa-clock w-4"></i> ${safeText(p.hours || 0)}h de impresión</p>
-                        <p><i class="fa-solid fa-coins w-4"></i> Filamento aproximado: <span class="text-red-500">${matCost.toFixed(2)}€</span></p>
+                        <p><i class="fa-solid fa-coins w-4"></i> Material aproximado: <span class="text-red-500">${matCost.toFixed(2)}€</span></p>
                         <p><i class="fa-solid fa-tag w-4"></i> PVP: <span class="text-green-600 font-bold">${Number(p.price).toFixed(2)}€</span></p>
                         <div class="mt-2 pt-2 border-t border-slate-100">
                             <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">Diferencia tras filamento (sin máquina ni trabajo)</span>
@@ -1993,25 +2010,41 @@
                     const productSnap = await transaction.get(productRef);
                     if (!productSnap.exists()) throw new Error('Producto no encontrado.');
                     const liveProduct = productSnap.data();
-                    const materialId = liveProduct.materialId;
-                    if (!materialId) throw new Error('Este producto no tiene una bobina asociada.');
-
-                    const materialRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', materialId);
-                    const materialSnap = await transaction.get(materialRef);
-                    if (!materialSnap.exists()) throw new Error('Filamento no encontrado.');
-
-                    const liveMaterial = materialSnap.data();
-                    const grams = Number(liveProduct.weight);
-                    const available = Number(liveMaterial.currentWeight);
-                    const totalWeight = Number(liveMaterial.totalWeight);
-                    if (!Number.isFinite(grams) || grams <= 0) throw new Error('El peso de filamento del producto no es válido.');
-                    if (![available, totalWeight].every(Number.isFinite) || totalWeight <= 0 || available < 0 || available > totalWeight) throw new Error('El stock actual de la bobina no es válido.');
-                    if (available < grams) throw new Error('No hay suficiente filamento en la bobina.');
+                    const recipeLines = Array.isArray(liveProduct.productionRecipe) && liveProduct.productionRecipe.length
+                        ? liveProduct.productionRecipe.map(item => ({ materialId: item.materialId, grams: Number(item.gramsPerUnit) }))
+                        : [{ materialId: liveProduct.materialId, grams: Number(liveProduct.weight) }];
+                    if (!recipeLines.length || recipeLines.some(line => !line.materialId || !Number.isFinite(line.grams) || line.grams <= 0)) {
+                        throw new Error('La receta del producto no tiene bobinas y gramos válidos.');
+                    }
+                    const gramsByMaterial = new Map();
+                    recipeLines.forEach(line => gramsByMaterial.set(line.materialId, (gramsByMaterial.get(line.materialId) || 0) + line.grams));
+                    const materialRows = [...gramsByMaterial.entries()].map(([materialId, grams]) => ({
+                        materialId,
+                        grams,
+                        ref: doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', materialId)
+                    }));
+                    const materialSnapshots = [];
+                    for (const row of materialRows) {
+                        const snapshot = await transaction.get(row.ref);
+                        if (!snapshot.exists()) throw new Error('Filamento no encontrado: ' + row.materialId);
+                        materialSnapshots.push({ row, data: snapshot.data() });
+                    }
 
                     const existingStock = Number(liveProduct.stock || 0);
                     if (!Number.isInteger(existingStock) || existingStock < 0) throw new Error('El stock actual del producto no es válido.');
+                    const updates = materialSnapshots.map(({ row, data }) => {
+                        const available = Number(data.currentWeight);
+                        const totalWeight = Number(data.totalWeight);
+                        if (![available, totalWeight].every(Number.isFinite) || totalWeight <= 0 || available < 0 || available > totalWeight) {
+                            throw new Error('El stock actual de una bobina no es válido.');
+                        }
+                        if (available + 0.0001 < row.grams) {
+                            throw new Error('No hay suficiente filamento en la bobina ' + (data.name || row.materialId) + '. Necesitas ' + row.grams.toFixed(1) + ' g y quedan ' + available.toFixed(1) + ' g.');
+                        }
+                        return { ref: row.ref, currentWeight: Math.max(0, available - row.grams) };
+                    });
 
-                    transaction.update(materialRef, { currentWeight: available - grams });
+                    updates.forEach(item => transaction.update(item.ref, { currentWeight: item.currentWeight }));
                     transaction.update(productRef, { stock: existingStock + 1 });
                 });
                 showToast('Fabricado: +1 ' + product.name);
@@ -3289,6 +3322,21 @@
 
                     const productStock = Number(liveProduct.stock || 0);
                     if (!Number.isInteger(productStock) || productStock < 0) throw new Error('El stock actual del producto no es válido.');
+                    const productionRecipe = materialSnapshots.map(({ row, data }) => {
+                        const totalWeight = Number(data.totalWeight);
+                        const referenceCost = Number(data.referenceCost ?? data.cost);
+                        return {
+                            materialId: row.materialId,
+                            name: String(data.name || ''),
+                            color: String(data.color || ''),
+                            gramsPerUnit: Number((row.grams / units).toFixed(3)),
+                            referenceCost: Number.isFinite(referenceCost) && referenceCost >= 0 ? referenceCost : null,
+                            totalWeight: Number.isFinite(totalWeight) && totalWeight > 0 ? totalWeight : null
+                        };
+                    });
+                    const productionRecipeHasValidCosts = productionRecipe.every(item =>
+                        item.referenceCost !== null && item.totalWeight !== null && item.gramsPerUnit > 0
+                    );
                     const updatedMaterialRows = materialSnapshots.map(({ row, data }) => {
                         const currentWeight = Number(data.currentWeight);
                         const totalWeight = Number(data.totalWeight);
@@ -3303,7 +3351,12 @@
 
                     // Todas las lecturas y validaciones se completan antes de escribir.
                     updatedMaterialRows.forEach(row => transaction.update(row.ref, { currentWeight: row.newWeight }));
-                    transaction.update(productRef, { stock: productStock + units });
+                    const productPatch = { stock: productStock + units };
+                    if (productionRecipeHasValidCosts) {
+                        productPatch.productionRecipe = productionRecipe;
+                        productPatch.productionRecipeSourceJobId = id;
+                    }
+                    transaction.update(productRef, productPatch);
                     transaction.update(jobRef, {
                         stockPostedAt: now,
                         stockPostedProductId: liveJob.productId,
