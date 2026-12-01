@@ -875,9 +875,10 @@
                 const color = document.getElementById('em-color').value.trim();
                 const currentWeight = Number(document.getElementById('em-current').value);
                 const totalWeight = Number(document.getElementById('em-total').value);
-                const cost = Number(document.getElementById('em-cost').value);
-                if (!name || !color || ![currentWeight, totalWeight, cost].every(Number.isFinite) || currentWeight < 0 || totalWeight <= 0 || currentWeight > totalWeight || cost < 0) {
-                    showToast('Revisa la bobina: stock entre 0 y el peso total, peso total positivo y coste no negativo.', 'error');
+                const costRaw = document.getElementById('em-cost').value.trim();
+                const cost = Number(costRaw);
+                if (!name || !color || !costRaw || ![currentWeight, totalWeight, cost].every(Number.isFinite) || currentWeight < 0 || totalWeight <= 0 || currentWeight > totalWeight || cost < 0) {
+                    showToast('Revisa la bobina: introduce un coste válido, stock entre 0 y el peso total y peso total positivo.', 'error');
                     return;
                 }
                 await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', id), {
@@ -1806,8 +1807,13 @@
 
         function materialPriceDetails(material) {
             if (!material) return null;
-            const totalWeight = Number(material.totalWeight);
-            const spoolCost = Number(material.cost);
+            const rawWeight = material.totalWeight;
+            const rawCost = material.cost;
+            // No convertir valores ausentes/vacíos a cero: Number('') y Number(null) devuelven 0.
+            if (rawWeight === null || rawWeight === undefined || String(rawWeight).trim() === '' ||
+                rawCost === null || rawCost === undefined || String(rawCost).trim() === '') return null;
+            const totalWeight = Number(rawWeight);
+            const spoolCost = Number(rawCost);
             if (!Number.isFinite(totalWeight) || totalWeight <= 0 || !Number.isFinite(spoolCost) || spoolCost < 0) return null;
             return { totalWeight: totalWeight, spoolCost: spoolCost, euroPerKg: spoolCost / totalWeight * 1000 };
         }
@@ -1832,7 +1838,9 @@
                 hint.textContent = 'La ficha de esta bobina no tiene un coste y peso total válidos.';
                 return;
             }
-            hint.textContent = 'Precio registrado: ' + price.spoolCost.toFixed(2) + ' € / ' + price.totalWeight.toFixed(0) + ' g = ' + price.euroPerKg.toFixed(2) + ' €/kg';
+            hint.textContent = price.spoolCost === 0
+                ? 'ATENCIÓN: esta bobina está guardada con coste 0,00 €. Revisa Inventario si no es intencional.'
+                : 'Precio registrado: ' + price.spoolCost.toFixed(2) + ' € / ' + price.totalWeight.toFixed(0) + ' g = ' + price.euroPerKg.toFixed(2) + ' €/kg';
         }
 
         function filamentRowHtml(item = {}) {
@@ -2289,6 +2297,7 @@
             let weightedMaterialCost = 0;
             let weightedReferenceGrams = 0;
             const missingPrices = [];
+            const zeroCostPrices = [];
             const materialBreakdown = [];
 
             entries.forEach(entry => {
@@ -2322,6 +2331,7 @@
                 weightedReferenceGrams += slicerGrams;
 
                 const label = [material && material.name || entry.materialName, entry.color || material && material.color].filter(Boolean).join(' · ') || 'Filamento sin nombre';
+                if (hasInventoryPrice && price.spoolCost === 0) zeroCostPrices.push(label);
                 if (!hasInventoryPrice) {
                     missingPrices.push(selectedId && !material ? label + ' (ID de bobina no encontrado)' : label + ' (sin bobina/precio válido)');
                 }
@@ -2391,6 +2401,9 @@
                 }
                 if (missingPrices.length) {
                     note += '<p class="mt-2 text-amber-800 font-medium">Atención: ' + missingPrices.length + ' filamento(s) sin precio de bobina asociado. Para esas líneas se ha utilizado el valor €/kg que ya tenía la calculadora.</p>';
+                }
+                if (zeroCostPrices.length) {
+                    note += '<p class="mt-2 text-amber-800 font-semibold">Revisa Inventario: ' + zeroCostPrices.length + ' bobina(s) tienen registrado un coste de 0,00 €. Se ha aplicado ese valor literalmente. Si el precio de compra no es cero, corrige el coste de la bobina y vuelve a crear la placa para guardar el precio correcto.</p>';
                 }
                 if (job.status === 'Fallida' || job.status === 'Parcial') {
                     note += '<p class="mt-2 text-amber-800 font-medium">La placa figura como ' + safeText(job.status) + '. El coste refleja este intento de producción y no necesariamente el coste estándar de una unidad vendible.</p>';
