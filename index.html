@@ -2403,7 +2403,7 @@
                 control.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 control.focus({ preventScroll: true });
             } else {
-                document.getElementById('app-view > main')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                document.querySelector('#app-view > main')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         });
 
