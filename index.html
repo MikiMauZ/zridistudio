@@ -1804,10 +1804,43 @@
             'Fallida':'bg-red-100 text-red-700'
         }[status] || 'bg-slate-100 text-slate-700');
 
+        function materialPriceDetails(material) {
+            if (!material) return null;
+            const totalWeight = Number(material.totalWeight);
+            const spoolCost = Number(material.cost);
+            if (!Number.isFinite(totalWeight) || totalWeight <= 0 || !Number.isFinite(spoolCost) || spoolCost < 0) return null;
+            return { totalWeight: totalWeight, spoolCost: spoolCost, euroPerKg: spoolCost / totalWeight * 1000 };
+        }
+
+        function updateFilamentRowPriceHint(row) {
+            if (!row) return;
+            const select = row.querySelector('.pj-filament-material');
+            const hint = row.querySelector('.pj-filament-price-hint');
+            if (!select || !hint) return;
+            const selectedId = String(select.value || '');
+            if (!selectedId) {
+                hint.textContent = 'Sin bobina vinculada: se usará el €/kg manual de la calculadora.';
+                return;
+            }
+            const material = materials.find(item => String(item.id) === selectedId);
+            const price = materialPriceDetails(material);
+            if (!material) {
+                hint.textContent = 'No se encuentra esta bobina en Inventario. Revisa la selección.';
+                return;
+            }
+            if (!price) {
+                hint.textContent = 'La ficha de esta bobina no tiene un coste y peso total válidos.';
+                return;
+            }
+            hint.textContent = 'Precio registrado: ' + price.spoolCost.toFixed(2) + ' € / ' + price.totalWeight.toFixed(0) + ' g = ' + price.euroPerKg.toFixed(2) + ' €/kg';
+        }
+
         function filamentRowHtml(item = {}) {
-            const materialId = item.materialId || '';
             return `<div class="pj-filament-row grid grid-cols-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_110px_32px] gap-2 items-center bg-white rounded-md border border-slate-200 p-2">
-                <select class="pj-filament-material border rounded-md p-2 bg-white text-sm"><option value="">Sin bobina asociada</option></select>
+                <div class="min-w-0">
+                    <select class="pj-filament-material border rounded-md p-2 bg-white text-sm"><option value="">Sin bobina asociada</option></select>
+                    <p class="pj-filament-price-hint text-xs text-slate-500 mt-1">Selecciona una bobina para cargar su precio.</p>
+                </div>
                 <input class="pj-filament-color border rounded-md p-2 text-sm" type="text" maxlength="40" value="${safeText(item.color || '')}" placeholder="Color / material libre">
                 <div class="relative"><input class="pj-filament-grams w-full border rounded-md p-2 pr-7 text-sm" type="number" min="0.1" step="0.1" value="${safeText(item.estimatedGrams ?? '')}" placeholder="gramos" aria-label="Gramos estimados de este filamento"><span class="absolute right-2 top-2.5 text-xs text-slate-400">g</span></div>
                 <button type="button" class="pj-remove-filament text-slate-400 hover:text-red-600 p-2" title="Quitar filamento" aria-label="Quitar filamento"><i class="fa-solid fa-xmark"></i></button>
@@ -1816,9 +1849,11 @@
 
         function updateProductionMaterialOptions() {
             document.querySelectorAll('.pj-filament-material').forEach(select => {
-                const current = select.value;
+                const current = select.value || select.dataset.selectedMaterial || '';
                 select.innerHTML = '<option value="">Sin bobina asociada</option>' + materials.map(m => `<option value="${safeText(m.id)}">${safeText(m.name)} · ${safeText(m.color)}</option>`).join('');
-                if (current) select.value = current;
+                if (current && [...select.options].some(option => option.value === current)) select.value = current;
+                select.dataset.selectedMaterial = '';
+                updateFilamentRowPriceHint(select.closest('.pj-filament-row'));
             });
         }
 
@@ -1826,7 +1861,11 @@
             const host = document.getElementById('pj-material-rows');
             if (!host) return;
             host.insertAdjacentHTML('beforeend', filamentRowHtml(item));
+            const row = host.lastElementChild;
             updateProductionMaterialOptions();
+            const select = row ? row.querySelector('.pj-filament-material') : null;
+            if (select && item.materialId) select.value = String(item.materialId);
+            updateFilamentRowPriceHint(row);
             updateEstimatedGramsTotal();
         }
 
@@ -1840,10 +1879,18 @@
             const rows = [...document.querySelectorAll('#pj-material-rows .pj-filament-row')];
             const entries = rows.map(row => {
                 const materialId = row.querySelector('.pj-filament-material').value || null;
-                const material = materials.find(m => m.id === materialId);
+                const material = materials.find(m => String(m.id) === String(materialId || ''));
                 const color = row.querySelector('.pj-filament-color').value.trim() || material?.color || '';
                 const grams = Number(row.querySelector('.pj-filament-grams').value);
-                return { materialId, materialName: material?.name || '', color, estimatedGrams: grams };
+                const price = materialPriceDetails(material);
+                return {
+                    materialId,
+                    materialName: material?.name || '',
+                    color,
+                    estimatedGrams: grams,
+                    materialCost: price ? price.spoolCost : null,
+                    materialTotalWeight: price ? price.totalWeight : null
+                };
             });
             if (!entries.length || entries.some(entry => !Number.isFinite(entry.estimatedGrams) || entry.estimatedGrams <= 0)) return null;
             return entries;
@@ -1854,9 +1901,11 @@
         document.getElementById('pj-material-rows')?.addEventListener('change', (event) => {
             const select = event.target.closest('.pj-filament-material');
             if (!select) return;
-            const selected = materials.find(m => m.id === select.value);
-            const colorInput = select.closest('.pj-filament-row')?.querySelector('.pj-filament-color');
+            const row = select.closest('.pj-filament-row');
+            const selected = materials.find(m => String(m.id) === String(select.value));
+            const colorInput = row?.querySelector('.pj-filament-color');
             if (selected && colorInput && !colorInput.value.trim()) colorInput.value = selected.color || '';
+            updateFilamentRowPriceHint(row);
         });
         document.getElementById('pj-material-rows')?.addEventListener('click', (event) => {
             const button = event.target.closest('.pj-remove-filament');
@@ -2239,29 +2288,49 @@
             const fallbackKgPrice = manualFallbackKgPrice;
             let weightedMaterialCost = 0;
             let weightedReferenceGrams = 0;
-            const missingPrices = entries.length ? [] : (referenceGrams > 0 ? ['Material sin bobina asociada'] : []);
+            const missingPrices = [];
             const materialBreakdown = [];
 
             entries.forEach(entry => {
                 const slicerGrams = Math.max(0, Number(entry.estimatedGrams || 0));
                 if (!slicerGrams) return;
 
-                const material = materials.find(item => item.id === entry.materialId);
-                const totalWeight = Number(material && material.totalWeight);
-                const spoolCost = Number(material && material.cost);
-                const hasInventoryPrice = Boolean(
-                    material &&
-                    Number.isFinite(totalWeight) && totalWeight > 0 &&
-                    Number.isFinite(spoolCost) && spoolCost >= 0
-                );
-                const kgPrice = hasInventoryPrice ? (spoolCost / totalWeight) * 1000 : fallbackKgPrice;
+                const selectedId = entry.materialId == null ? '' : String(entry.materialId);
+                let material = selectedId ? materials.find(item => String(item.id) === selectedId) : null;
+                if (!material && !selectedId && entry.materialName) {
+                    const matches = materials.filter(item =>
+                        String(item.name || '').trim() === String(entry.materialName).trim() &&
+                        (!entry.color || String(item.color || '').trim() === String(entry.color).trim())
+                    );
+                    if (matches.length === 1) material = matches[0];
+                }
 
-                weightedMaterialCost += slicerGrams * kgPrice / 1000;
+                const snapshotWeight = Number(entry.materialTotalWeight);
+                const snapshotCost = Number(entry.materialCost);
+                const hasSnapshotPrice = entry.materialTotalWeight != null && entry.materialCost != null &&
+                    Number.isFinite(snapshotWeight) && snapshotWeight > 0 &&
+                    Number.isFinite(snapshotCost) && snapshotCost >= 0;
+                const currentPrice = materialPriceDetails(material);
+                const price = hasSnapshotPrice
+                    ? { totalWeight: snapshotWeight, spoolCost: snapshotCost, euroPerKg: snapshotCost / snapshotWeight * 1000, source: 'precio guardado con la placa' }
+                    : (currentPrice ? { totalWeight: currentPrice.totalWeight, spoolCost: currentPrice.spoolCost, euroPerKg: currentPrice.euroPerKg, source: 'precio actual del inventario' } : null);
+                const hasInventoryPrice = Boolean(price);
+                const kgPrice = hasInventoryPrice ? price.euroPerKg : fallbackKgPrice;
+                const lineCost = slicerGrams * kgPrice / 1000;
+
+                weightedMaterialCost += lineCost;
                 weightedReferenceGrams += slicerGrams;
 
                 const label = [material && material.name || entry.materialName, entry.color || material && material.color].filter(Boolean).join(' · ') || 'Filamento sin nombre';
-                if (!hasInventoryPrice) missingPrices.push(label);
-                materialBreakdown.push(label + ': ' + slicerGrams.toFixed(1) + ' g · ' + kgPrice.toFixed(2) + ' €/kg' + (hasInventoryPrice ? '' : ' (valor manual)'));
+                if (!hasInventoryPrice) {
+                    missingPrices.push(selectedId && !material ? label + ' (ID de bobina no encontrado)' : label + ' (sin bobina/precio válido)');
+                }
+                materialBreakdown.push(
+                    label + ': ' + slicerGrams.toFixed(1) + ' g · bobina ' +
+                    (hasInventoryPrice
+                        ? price.spoolCost.toFixed(2) + ' € / ' + price.totalWeight.toFixed(0) + ' g = ' + kgPrice.toFixed(2) + ' €/kg · coste línea ' + lineCost.toFixed(2) + ' € (' + price.source + ')'
+                        : kgPrice.toFixed(2) + ' €/kg manual · coste línea ' + lineCost.toFixed(2) + ' €')
+                );
             });
 
             const effectiveKgPrice = weightedReferenceGrams > 0
@@ -2310,7 +2379,7 @@
                 const timeLabel = actualsUsed.minutes ? 'tiempo real de máquina' : 'tiempo estimado de OrcaSlicer';
                 let note = '<div class="font-semibold mb-1"><i class="fa-solid fa-link mr-2"></i>Datos importados de Producción: ' + safeText(currentPriceSource.name) + '</div>';
                 note += '<p>' + safeText(currentPriceSource.printer) + ' · ' + units + ' unidades · ' + totalGrams.toFixed(1) + ' g (' + gramLabel + ') · ' + durationText(totalMinutes) + ' (' + timeLabel + ')</p>';
-                note += '<p class="mt-1">Material ponderado: ' + effectiveKgPrice.toFixed(2) + ' €/kg. El cálculo reparte el tiempo y el material de la placa entre las unidades.</p>';
+                note += '<p class="mt-1">Precio medio ponderado aplicado: ' + effectiveKgPrice.toFixed(2) + ' €/kg. El coste del material suma cada línea según la bobina seleccionada y después lo reparte entre las unidades.</p>';
                 note += '<p class="mt-1">El coste mostrado es una media por unidad: supone que las piezas de la placa son iguales o muy parecidas. Si mezclas modelos distintos, no representa el coste individual de cada modelo.</p>';
                 if (actualsUsed.grams && weightedReferenceGrams > 0) {
                     note += '<p class="mt-1">El consumo real total se distribuye entre colores según la proporción estimada de OrcaSlicer, porque todavía no se registra el consumo real independiente de cada color. El desperdicio adicional se pone a 0 para no duplicar material ya medido.</p>';
