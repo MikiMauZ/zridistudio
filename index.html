@@ -875,9 +875,20 @@
                     </form>
                 </div>
 
-                <div class="mb-4 relative">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
-                    <input type="text" id="search-catalog" placeholder="Buscar producto por nombre..." class="w-full border border-slate-300 rounded-md py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow shadow-sm">
+                <div class="mb-4 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_220px] gap-3 items-end">
+                    <div class="relative">
+                        <label for="search-catalog" class="block text-xs font-medium text-slate-500 mb-1">Buscar producto</label>
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-10 text-slate-400"></i>
+                        <input type="text" id="search-catalog" placeholder="Buscar por nombre..." class="w-full border border-slate-300 rounded-md py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow shadow-sm">
+                    </div>
+                    <div>
+                        <label for="catalog-filter-status" class="block text-xs font-medium text-slate-500 mb-1">Mostrar</label>
+                        <select id="catalog-filter-status" class="w-full border rounded-md p-2.5 bg-white text-sm">
+                            <option value="active">Productos activos</option>
+                            <option value="archived">Archivados</option>
+                            <option value="all">Todos los productos</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="catalog-cards"></div>
@@ -1106,7 +1117,7 @@
                         <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-print text-indigo-600"></i> Producción</h2>
                         <p class="text-sm text-slate-500 mt-1">Una ficha por placa e intento de OrcaSlicer. Los gramos y tiempos son de la placa completa. Si una impresión falla y la repites, crea otra ficha para conservar el consumo y las horas de ambos intentos.</p>
                     </div>
-                    <span class="text-xs text-slate-500 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2">Registro nuevo · No modifica ventas ni bobinas</span>
+                    <span class="text-xs text-slate-500 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2">Las bobinas se descuentan al incorporar unidades al stock</span>
                 </div>
 
                 <div id="production-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6"></div>
@@ -1776,12 +1787,26 @@
         };
 
         // ---------- CATÁLOGO ----------
+        function productIsArchived(product) {
+            return Boolean(product && (product.archived === true || product.archivedAt));
+        }
+
         function updateCatalogUI() {
             updateProductionProductOptions();
             const term = (document.getElementById('search-catalog')?.value || '').toLowerCase();
-            const filtered = products.filter(p => (p.name || '').toLowerCase().includes(term));
+            const statusFilter = document.getElementById('catalog-filter-status')?.value || 'active';
+            const filtered = products.filter(p => {
+                const archived = productIsArchived(p);
+                const statusMatches = statusFilter === 'all' || (statusFilter === 'archived' ? archived : !archived);
+                return statusMatches && (p.name || '').toLowerCase().includes(term);
+            });
 
             document.getElementById('catalog-cards').innerHTML = filtered.map(p => {
+                const archived = productIsArchived(p);
+                const historicalSales = sales.some(item => item.productId === p.id ||
+                    (item.isFromStock && !item.productId && item.projectName === 'Venta Stock: ' + p.name));
+                const historicalProduction = printJobs.some(job => job.productId === p.id);
+                const canDeletePermanently = Number(p.stock || 0) === 0 && !historicalSales && !historicalProduction;
                 const m = materials.find(x => x.id === p.materialId);
                 const productionRecipe = Array.isArray(p.productionRecipe) ? p.productionRecipe : [];
                 const productionRecipePrices = productionRecipe.map(item => {
@@ -1825,11 +1850,14 @@
                 return `
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col h-full">
                     <div class="flex justify-between items-start mb-2">
-                        <h4 class="font-bold text-slate-800 text-lg">${safeText(p.name)}</h4>
+                        <div class="min-w-0">
+                            <h4 class="font-bold text-slate-800 text-lg">${safeText(p.name)}</h4>
+                            ${archived ? '<span class="inline-flex mt-1 text-[10px] font-bold uppercase tracking-wider rounded-full px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200">Archivado · No fabricar</span>' : ''}
+                        </div>
                         <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-full px-1">
-                            <button onclick="window.adjustStock('${p.id}', -1)" class="text-slate-400 hover:text-red-500 w-6 h-6 rounded-full hover:bg-slate-200 flex items-center justify-center transition-colors"><i class="fa-solid fa-minus text-xs"></i></button>
+                            <button onclick="window.adjustStock('${p.id}', -1)" class="text-slate-400 hover:text-red-500 w-6 h-6 rounded-full hover:bg-slate-200 flex items-center justify-center transition-colors" title="Retirar una unidad"><i class="fa-solid fa-minus text-xs"></i></button>
                             <span class="${currentStock > 0 ? 'text-blue-700' : 'text-slate-500'} text-xs font-bold px-1 min-w-[50px] text-center">St: ${currentStock}</span>
-                            <button onclick="window.adjustStock('${p.id}', 1)" class="text-slate-400 hover:text-green-500 w-6 h-6 rounded-full hover:bg-slate-200 flex items-center justify-center transition-colors"><i class="fa-solid fa-plus text-xs"></i></button>
+                            ${archived ? '' : `<button onclick="window.adjustStock('${p.id}', 1)" class="text-slate-400 hover:text-green-500 w-6 h-6 rounded-full hover:bg-slate-200 flex items-center justify-center transition-colors" title="Añadir una unidad"><i class="fa-solid fa-plus text-xs"></i></button>`}
                         </div>
                     </div>
                     <div class="text-sm text-slate-500 mb-4 flex-grow">
@@ -1842,22 +1870,60 @@
                             <p class="text-lg font-bold text-indigo-600">${profit === null ? 'Pendiente de coste de material' : (profit >= 0 ? '+' : '') + profit.toFixed(2) + ' €'}</p>
                         </div>
                     </div>
-                    <div class="grid grid-cols-3 gap-2 mt-auto">
-                        <button onclick="window.fabricateProduct('${p.id}')" title="Fabricar una unidad: descuenta la receta completa del producto" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded font-medium text-sm transition-colors">
-                            <i class="fa-solid fa-hammer"></i>
-                        </button>
-                        <button onclick="window.openSellModal('${p.id}')" class="col-span-2 bg-green-100 hover:bg-green-200 text-green-700 py-2 rounded font-medium text-sm transition-colors ${currentStock < 1 ? 'opacity-50 cursor-not-allowed' : ''}" ${currentStock < 1 ? 'disabled' : ''}>
-                            <i class="fa-solid fa-cart-shopping"></i> Vender
+                    <div class="grid ${archived ? 'grid-cols-1' : 'grid-cols-3'} gap-2 mt-auto">
+                        ${archived ? '' : `<button onclick="window.fabricateProduct('${p.id}')" title="Fabricar una unidad: descuenta la receta completa del producto" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded font-medium text-sm transition-colors"><i class="fa-solid fa-hammer"></i> Fabricar</button>`}
+                        <button onclick="window.openSellModal('${p.id}')" class="${archived ? '' : 'col-span-2'} bg-green-100 hover:bg-green-200 text-green-700 py-2 rounded font-medium text-sm transition-colors ${currentStock < 1 ? 'opacity-50 cursor-not-allowed' : ''}" ${currentStock < 1 ? 'disabled' : ''}>
+                            <i class="fa-solid fa-cart-shopping"></i> ${archived ? 'Vender unidades restantes' : 'Vender'}
                         </button>
                     </div>
                     <div class="grid grid-cols-2 gap-2 mt-2">
                         <button onclick="window.editProduct('${p.id}')" class="text-xs text-indigo-500 hover:text-indigo-700 text-center w-full transition-colors">Editar</button>
-                        <button onclick="window.deleteDocItem('products', '${p.id}')" class="text-xs text-red-400 hover:text-red-600 text-center w-full transition-colors">Eliminar</button>
+                        ${archived
+                            ? `<button onclick="window.restoreProduct('${p.id}')" class="text-xs text-emerald-700 hover:text-emerald-900 text-center w-full transition-colors">Restaurar</button>`
+                            : `<button onclick="window.archiveProduct('${p.id}')" class="text-xs text-amber-700 hover:text-amber-900 text-center w-full transition-colors">Archivar</button>`}
                     </div>
+                    ${canDeletePermanently ? `<button onclick="window.deleteDocItem('products', '${p.id}')" class="text-[11px] text-red-400 hover:text-red-600 text-center w-full mt-2">Eliminar definitivamente</button>` : ''}
                 </div>
             `}).join('') || `<div class="col-span-full p-8 text-center text-slate-500 border-2 border-dashed rounded-xl">No hay productos que coincidan.</div>`;
         }
         document.getElementById('search-catalog')?.addEventListener('input', updateCatalogUI);
+        document.getElementById('catalog-filter-status')?.addEventListener('change', updateCatalogUI);
+
+        window.archiveProduct = async function(id) {
+            const product = products.find(item => item.id === id);
+            if (!product || productIsArchived(product)) return;
+            const stock = Number(product.stock || 0);
+            const message = '¿Archivar «' + product.name + '»?\n\nNo aparecerá en el catálogo activo ni en nuevas placas. Las ventas y producciones antiguas se conservarán. El stock actual (' + stock + ' uds.) no se borra: podrás consultarlo y vender unidades restantes desde el filtro Archivados.';
+            if (!window.confirm(message)) return;
+            try {
+                await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', id), {
+                    archived: true,
+                    archivedAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                });
+                showToast('Producto archivado. Su historial se ha conservado.');
+            } catch (err) {
+                console.error(err);
+                showToast('No se pudo archivar: ' + err.message, 'error');
+            }
+        };
+
+        window.restoreProduct = async function(id) {
+            const product = products.find(item => item.id === id);
+            if (!product || !productIsArchived(product)) return;
+            if (!window.confirm('¿Restaurar «' + product.name + '» al catálogo activo?')) return;
+            try {
+                await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', id), {
+                    archived: false,
+                    archivedAt: null,
+                    updatedAt: new Date().toISOString()
+                });
+                showToast('Producto restaurado al catálogo activo.');
+            } catch (err) {
+                console.error(err);
+                showToast('No se pudo restaurar: ' + err.message, 'error');
+            }
+        };
 
         window.editProduct = function(id) {
             const p = products.find(x => x.id === id);
@@ -2039,6 +2105,7 @@
         window.fabricateProduct = async (prodId) => {
             const product = products.find(item => item.id === prodId);
             if (!product) return;
+            if (productIsArchived(product)) return showToast('Este producto está archivado. Restáuralo antes de fabricar más unidades.', 'error');
 
             const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId);
             try {
@@ -3050,6 +3117,7 @@
             if (!select) return;
             const current = select.value;
             select.innerHTML = '<option value="">Sin producto vinculado</option>' + products
+                .filter(product => !productIsArchived(product))
                 .slice()
                 .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es'))
                 .map(product => '<option value="' + safeText(product.id) + '">' + safeText(product.name || 'Producto') + '</option>')
@@ -3222,7 +3290,7 @@
                         ${['En cola','Imprimiendo'].includes(j.status) ? `<button onclick="window.recordPrintResult('${j.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-check mr-1"></i>Registrar resultado</button>` : ''}
                         <button onclick="window.calculatePrintJobCost('${j.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-calculator mr-1"></i>Calcular coste</button>
                         ${linkedOrder ? '<button onclick="window.openOrderProduction(\'' + linkedOrder.id + '\')" class="border border-slate-300 text-sm px-3 py-2 rounded-md">Ver pedido</button>' : ''}
-                        ${['Terminada','Parcial'].includes(j.status) && j.productId && !j.stockPostedAt ? '<button onclick="window.openPostPrintJobToStock(\'' + j.id + '\')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-boxes-stacked mr-1"></i>Pasar a stock</button>' : ''}
+                        ${['Terminada','Parcial'].includes(j.status) && !j.stockPostedAt ? '<button onclick="window.openPostPrintJobToStock(\'' + j.id + '\')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-boxes-stacked mr-1"></i>' + (j.productId ? 'Pasar a stock' : 'Crear producto y añadir al stock') + '</button>' : ''}
                         ${j.stockPostedAt ? '<span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-2">Stock actualizado: +' + Number(j.stockPostedUnits || 0) + ' uds.</span>' : ''}
                         <button onclick="window.editPrintJob('${j.id}')" class="border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm px-3 py-2 rounded-md">Editar</button>
                         <button onclick="window.deletePrintJob('${j.id}')" class="text-red-500 hover:text-red-700 text-sm px-2 py-2 rounded-md" title="Eliminar registro"><i class="fa-solid fa-trash"></i></button>
@@ -3316,7 +3384,8 @@
                 .map(order => '<option value="' + safeText(order.id) + '" ' + (order.id === j.orderId ? 'selected' : '') + '>' + safeText(order.clientName || 'Pedido') + ' · ' + safeText(order.date || '') + '</option>')
                 .join('');
             const productOptions = '<option value="">Sin producto vinculado</option>' + products
-                .map(product => '<option value="' + safeText(product.id) + '" ' + (product.id === j.productId ? 'selected' : '') + '>' + safeText(product.name || 'Producto') + '</option>')
+                .filter(product => !productIsArchived(product) || product.id === j.productId)
+                .map(product => '<option value="' + safeText(product.id) + '" ' + (product.id === j.productId ? 'selected' : '') + '>' + safeText(product.name || 'Producto') + (productIsArchived(product) ? ' · Archivado' : '') + '</option>')
                 .join('');
             openModal(`
                 <h3 class="text-lg font-bold mb-1">${focusResult ? 'Registrar resultado de impresión' : 'Editar registro de producción'}</h3>
@@ -3382,16 +3451,30 @@
             const job = printJobs.find(item => item.id === id);
             if (!job) return showToast('No se encuentra la placa de producción.', 'error');
             if (!['Terminada','Parcial'].includes(job.status)) return showToast('Solo puedes incorporar placas terminadas o parciales al stock.', 'error');
-            if (!job.productId) return showToast('Vincula primero esta placa a un producto del Catálogo.', 'error');
             if (job.stockPostedAt) return showToast('Esta placa ya se incorporó al stock.', 'error');
-            const product = products.find(item => item.id === job.productId);
-            if (!product) return showToast('El producto vinculado ya no existe en el Catálogo.', 'error');
+            const product = job.productId ? products.find(item => item.id === job.productId) : null;
+            if (job.productId && !product) return showToast('El producto vinculado ya no existe en el Catálogo.', 'error');
+            const createNewProduct = !job.productId;
             const gramsLabel = job.actualGrams != null
                 ? Number(job.actualGrams).toFixed(1) + ' g reales'
                 : Number(job.estimatedGrams || 0).toFixed(1) + ' g estimados de OrcaSlicer';
+            const newProductFields = createNewProduct ? `
+                <div class="border border-emerald-200 bg-emerald-50 rounded-lg p-3 mb-4 space-y-3">
+                    <p class="text-sm font-semibold text-emerald-900">Crear ficha nueva en el Catálogo</p>
+                    <div>
+                        <label for="pjs-new-name" class="block text-xs font-medium text-slate-600 mb-1">Nombre del producto</label>
+                        <input id="pjs-new-name" type="text" maxlength="100" required value="${safeText(job.product || job.name || '')}" class="w-full border rounded-md p-2 bg-white">
+                    </div>
+                    <div>
+                        <label for="pjs-new-price" class="block text-xs font-medium text-slate-600 mb-1">Precio de venta (PVP €)</label>
+                        <input id="pjs-new-price" type="number" min="0" step="0.01" required placeholder="Introduce el PVP" class="w-full border rounded-md p-2 bg-white">
+                    </div>
+                    <p class="text-xs text-slate-600">La receta de filamentos, gramos por unidad y tiempo se crearán usando los datos de esta placa. El precio lo decides tú.</p>
+                </div>` : `
+                <p class="text-sm text-slate-500 mb-4">${safeText(job.name)} · ${safeText(product.name)}</p>`;
             openModal(`
-                <h3 class="text-lg font-bold mb-1">Incorporar producción al stock</h3>
-                <p class="text-sm text-slate-500 mb-4">${safeText(job.name)} · ${safeText(product.name)}</p>
+                <h3 class="text-lg font-bold mb-1">${createNewProduct ? 'Crear producto y añadir al stock' : 'Incorporar producción al stock'}</h3>
+                ${newProductFields}
                 <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 mb-4 text-sm">
                     <div class="flex justify-between gap-3"><span class="text-slate-500">Consumo que se descontará</span><strong>${gramsLabel}</strong></div>
                     <div class="flex justify-between gap-3 mt-1"><span class="text-slate-500">Unidades previstas en placa</span><strong>${Number(job.units || 1)}</strong></div>
@@ -3400,10 +3483,10 @@
                     <label for="pjs-units" class="block text-xs font-medium text-slate-500">Unidades buenas que entran al stock</label>
                     <input id="pjs-units" type="number" min="1" max="${Number(job.units || 1)}" step="1" value="${Number(job.units || 1)}" class="w-full border rounded-md p-2">
                 </div>
-                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">Esta operación descuenta el material de las bobinas asociadas y suma las unidades al Catálogo una sola vez. No crea una venta. No uses después «Fabricar» en el Catálogo para estas mismas unidades. ${job.actualGrams != null ? 'Como el consumo real solo está registrado en total, se repartirá entre los colores según la proporción estimada de OrcaSlicer.' : 'Se utilizarán los gramos estimados guardados en la placa.'}</p>
+                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">Esta operación descuenta el material de las bobinas asociadas y suma las unidades al Catálogo una sola vez. No crea una venta. ${job.actualGrams != null ? 'Como el consumo real solo está registrado en total, se repartirá entre los colores según la proporción estimada de OrcaSlicer.' : 'Se utilizarán los gramos estimados guardados en la placa.'}</p>
                 <div class="flex gap-2 mt-5">
                     <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2">Cancelar</button>
-                    <button id="pjs-confirm" onclick="window.confirmPostPrintJobToStock('${id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md py-2">Confirmar incorporación</button>
+                    <button id="pjs-confirm" onclick="window.confirmPostPrintJobToStock('${id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md py-2">${createNewProduct ? 'Crear producto y confirmar' : 'Confirmar incorporación'}</button>
                 </div>
             `);
         };
@@ -3418,25 +3501,41 @@
                 return;
             }
             if (!CURRENT_USER_ID) return;
+
+            const createNewProduct = !jobPreview.productId;
+            const newProductName = createNewProduct ? (document.getElementById('pjs-new-name')?.value || '').trim() : '';
+            const newProductPriceRaw = createNewProduct ? (document.getElementById('pjs-new-price')?.value || '').trim() : '';
+            const newProductPrice = createNewProduct ? Number(newProductPriceRaw) : null;
+            if (createNewProduct && (!newProductName || newProductName.length > 100 || newProductPriceRaw === '' || !Number.isFinite(newProductPrice) || newProductPrice < 0)) {
+                showToast('Introduce un nombre y un PVP válido para el nuevo producto.', 'error');
+                return;
+            }
+
             const button = document.getElementById('pjs-confirm');
             if (button) button.disabled = true;
-
-            const jobRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'printJobs', id);
-            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', jobPreview.productId);
+            const userRoot = ['artifacts', APP_ID, 'users', CURRENT_USER_ID];
+            const jobRef = doc(db, ...userRoot, 'printJobs', id);
+            const productRef = createNewProduct
+                ? doc(collection(db, ...userRoot, 'products'))
+                : doc(db, ...userRoot, 'products', jobPreview.productId);
             const now = new Date().toISOString();
             try {
+                let postedProductName = createNewProduct ? newProductName : (products.find(item => item.id === jobPreview.productId)?.name || 'producto');
                 await runTransaction(db, async (transaction) => {
-                    const [jobSnap, productSnap] = await Promise.all([
-                        transaction.get(jobRef),
-                        transaction.get(productRef)
-                    ]);
+                    const jobSnap = await transaction.get(jobRef);
                     if (!jobSnap.exists()) throw new Error('La placa ya no existe.');
-                    if (!productSnap.exists()) throw new Error('El producto del Catálogo ya no existe.');
                     const liveJob = jobSnap.data();
-                    const liveProduct = productSnap.data();
                     if (liveJob.stockPostedAt) throw new Error('Esta placa ya se incorporó al stock. No se ha repetido el movimiento.');
                     if (!['Terminada','Parcial'].includes(liveJob.status)) throw new Error('La placa debe estar terminada o parcial para incorporarla.');
-                    if (!liveJob.productId || liveJob.productId !== jobPreview.productId) throw new Error('El producto vinculado ha cambiado. Actualiza la pantalla y vuelve a intentarlo.');
+                    if (createNewProduct && liveJob.productId) throw new Error('La placa ya tiene un producto asociado. Actualiza la pantalla y vuelve a intentarlo.');
+                    if (!createNewProduct && liveJob.productId !== jobPreview.productId) throw new Error('El producto vinculado ha cambiado. Actualiza la pantalla y vuelve a intentarlo.');
+
+                    let liveProduct = null;
+                    if (!createNewProduct) {
+                        const productSnap = await transaction.get(productRef);
+                        if (!productSnap.exists()) throw new Error('El producto del Catálogo ya no existe.');
+                        liveProduct = productSnap.data();
+                    }
                     const liveUnits = Number(liveJob.units || 1);
                     if (!Number.isInteger(units) || units < 1 || units > liveUnits) throw new Error('Las unidades buenas no pueden superar las previstas en la placa.');
 
@@ -3469,7 +3568,7 @@
                     const materialRows = [...consumptionByMaterial.entries()].map(([materialId, grams]) => ({
                         materialId,
                         grams,
-                        ref: doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', materialId)
+                        ref: doc(db, ...userRoot, 'materials', materialId)
                     }));
                     const materialSnapshots = [];
                     for (const row of materialRows) {
@@ -3478,7 +3577,7 @@
                         materialSnapshots.push({ row, data: snapshot.data() });
                     }
 
-                    const productStock = Number(liveProduct.stock || 0);
+                    const productStock = liveProduct ? Number(liveProduct.stock || 0) : 0;
                     if (!Number.isInteger(productStock) || productStock < 0) throw new Error('El stock actual del producto no es válido.');
                     const productionRecipe = materialSnapshots.map(({ row, data }) => {
                         const totalWeightRaw = data.totalWeight;
@@ -3511,16 +3610,33 @@
 
                     // Todas las lecturas y validaciones se completan antes de escribir.
                     updatedMaterialRows.forEach(row => transaction.update(row.ref, { currentWeight: row.newWeight }));
-                    const productPatch = {
-                        stock: productStock + units,
+                    const recipeWeightPerUnit = productionRecipe.reduce((sum, item) => sum + Number(item.gramsPerUnit || 0), 0);
+                    const plateMinutes = liveJob.actualMinutes != null ? Number(liveJob.actualMinutes) : Number(liveJob.estimatedMinutes || 0);
+                    const commonProductFields = {
                         productionRecipe,
                         productionRecipeSourceJobId: id,
                         productionRecipeCostStatus: productionRecipeHasValidCosts ? 'valid' : 'missing_reference_cost'
                     };
-                    transaction.update(productRef, productPatch);
+                    if (createNewProduct) {
+                        if (!Number.isFinite(recipeWeightPerUnit) || recipeWeightPerUnit <= 0) throw new Error('No se pudo calcular el peso de material por unidad.');
+                        transaction.set(productRef, {
+                            name: newProductName,
+                            materialId: productionRecipe[0].materialId,
+                            weight: Number(recipeWeightPerUnit.toFixed(3)),
+                            hours: Number.isFinite(plateMinutes) && plateMinutes > 0 ? Number((plateMinutes / 60 / units).toFixed(3)) : 0,
+                            price: newProductPrice,
+                            stock: units,
+                            archived: false,
+                            ...commonProductFields,
+                            createdAt: now
+                        });
+                    } else {
+                        transaction.update(productRef, { stock: productStock + units, ...commonProductFields });
+                    }
                     transaction.update(jobRef, {
+                        productId: productRef.id,
                         stockPostedAt: now,
-                        stockPostedProductId: liveJob.productId,
+                        stockPostedProductId: productRef.id,
                         stockPostedUnits: units,
                         stockPostedMaterialGrams: materialRows.map(row => ({ materialId: row.materialId, grams: Number(row.grams.toFixed(3)) })),
                         stockPostedUsingActualGrams: hasActualGrams,
@@ -3528,7 +3644,7 @@
                     });
                 });
                 window.closeModal();
-                showToast('Producción incorporada: bobinas descontadas y +' + units + ' unidades en stock.');
+                showToast((createNewProduct ? 'Producto creado: ' + postedProductName + '. ' : '') + 'Producción incorporada: bobinas descontadas y +' + units + ' unidades en stock.');
             } catch (err) {
                 console.error(err);
                 showToast('No se pudo incorporar la producción: ' + err.message, 'error');
