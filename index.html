@@ -2448,7 +2448,9 @@
             printJobs.forEach(item => entries.push({
                 date: item.updatedAt || item.createdAt, title: item.name || 'Trabajo de producción',
                 detail: item.stockPostedAt
-                    ? 'Producción · +' + Number(item.stockPostedUnits || 0) + ' unidades incorporadas al stock'
+                    ? (item.stockRegistrationMode === 'opening_balance'
+                        ? 'Alta inicial de stock · ' + Number(item.stockPostedUnits || 0) + ' unidades (sin descontar bobinas)'
+                        : 'Producción · +' + Number(item.stockPostedUnits || 0) + ' unidades incorporadas al stock')
                     : 'Producción · ' + (item.status || 'En cola'),
                 icon: item.stockPostedAt ? 'fa-boxes-stacked' : 'fa-print', tab: 'production', target: 'production-filter', value: 'all'
             }));
@@ -3291,7 +3293,7 @@
                         <button onclick="window.calculatePrintJobCost('${j.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-calculator mr-1"></i>Calcular coste</button>
                         ${linkedOrder ? '<button onclick="window.openOrderProduction(\'' + linkedOrder.id + '\')" class="border border-slate-300 text-sm px-3 py-2 rounded-md">Ver pedido</button>' : ''}
                         ${['Terminada','Parcial'].includes(j.status) && !j.stockPostedAt ? '<button onclick="window.openPostPrintJobToStock(\'' + j.id + '\')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-md"><i class="fa-solid fa-boxes-stacked mr-1"></i>' + (j.productId ? 'Pasar a stock' : 'Crear producto y añadir al stock') + '</button>' : ''}
-                        ${j.stockPostedAt ? '<span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-2">Stock actualizado: +' + Number(j.stockPostedUnits || 0) + ' uds.</span>' : ''}
+                        ${j.stockPostedAt ? '<span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-2">' + (j.stockRegistrationMode === 'opening_balance' ? 'Stock inicial: ' : 'Stock actualizado: +') + Number(j.stockPostedUnits || 0) + ' uds.' + (j.stockRegistrationMode === 'opening_balance' ? ' · sin consumo' : '') + '</span>' : ''}
                         <button onclick="window.editPrintJob('${j.id}')" class="border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm px-3 py-2 rounded-md">Editar</button>
                         <button onclick="window.deletePrintJob('${j.id}')" class="text-red-500 hover:text-red-700 text-sm px-2 py-2 rounded-md" title="Eliminar registro"><i class="fa-solid fa-trash"></i></button>
                     </div>
@@ -3469,26 +3471,54 @@
                         <label for="pjs-new-price" class="block text-xs font-medium text-slate-600 mb-1">Precio de venta (PVP €)</label>
                         <input id="pjs-new-price" type="number" min="0" step="0.01" required placeholder="Introduce el PVP" class="w-full border rounded-md p-2 bg-white">
                     </div>
-                    <p class="text-xs text-slate-600">La receta de filamentos, gramos por unidad y tiempo se crearán usando los datos de esta placa. El precio lo decides tú.</p>
-                </div>` : `
+                    <p class="text-xs text-slate-600">La receta de filamentos, gramos por unidad y tiempo se calculará con los datos de esta placa. El precio lo decides tú.</p>
+                </div>
+                <label class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 mb-4 cursor-pointer">
+                    <input id="pjs-opening-stock" type="checkbox" class="mt-1">
+                    <span>
+                        <strong class="block text-sm text-amber-900">Estoy registrando stock que ya tenía fabricado</strong>
+                        <span class="block text-xs text-amber-800 mt-1">Alta inicial: ya imprimí estas unidades antes de empezar a usar el gestor. No vuelvas a descontar filamento.</span>
+                    </span>
+                </label>` : `
                 <p class="text-sm text-slate-500 mb-4">${safeText(job.name)} · ${safeText(product.name)}</p>`;
             openModal(`
                 <h3 class="text-lg font-bold mb-1">${createNewProduct ? 'Crear producto y añadir al stock' : 'Incorporar producción al stock'}</h3>
                 ${newProductFields}
                 <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 mb-4 text-sm">
-                    <div class="flex justify-between gap-3"><span class="text-slate-500">Consumo que se descontará</span><strong>${gramsLabel}</strong></div>
+                    <div class="flex justify-between gap-3"><span class="text-slate-500">Consumo registrado en esta placa</span><strong>${gramsLabel}</strong></div>
                     <div class="flex justify-between gap-3 mt-1"><span class="text-slate-500">Unidades previstas en placa</span><strong>${Number(job.units || 1)}</strong></div>
                 </div>
                 <div class="space-y-2 mb-4">
-                    <label for="pjs-units" class="block text-xs font-medium text-slate-500">Unidades buenas que entran al stock</label>
-                    <input id="pjs-units" type="number" min="1" max="${Number(job.units || 1)}" step="1" value="${Number(job.units || 1)}" class="w-full border rounded-md p-2">
+                    <label id="pjs-units-label" for="pjs-units" class="block text-xs font-medium text-slate-500">Unidades buenas que entran al stock</label>
+                    <input id="pjs-units" type="number" min="1" max="${Number(job.units || 1)}" step="1" value="${Number(job.units || 1)}" data-planned-max="${Number(job.units || 1)}" class="w-full border rounded-md p-2">
                 </div>
-                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">Esta operación descuenta el material de las bobinas asociadas y suma las unidades al Catálogo una sola vez. No crea una venta. ${job.actualGrams != null ? 'Como el consumo real solo está registrado en total, se repartirá entre los colores según la proporción estimada de OrcaSlicer.' : 'Se utilizarán los gramos estimados guardados en la placa.'}</p>
+                <p id="pjs-stock-mode-note" class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">Esta operación descuenta el material de las bobinas asociadas y suma las unidades al Catálogo una sola vez. No crea una venta. ${job.actualGrams != null ? 'Como el consumo real solo está registrado en total, se repartirá entre los colores según la proporción estimada de OrcaSlicer.' : 'Se utilizarán los gramos estimados guardados en la placa.'}</p>
                 <div class="flex gap-2 mt-5">
                     <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2">Cancelar</button>
                     <button id="pjs-confirm" onclick="window.confirmPostPrintJobToStock('${id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md py-2">${createNewProduct ? 'Crear producto y confirmar' : 'Confirmar incorporación'}</button>
                 </div>
             `);
+            const openingCheckbox = document.getElementById('pjs-opening-stock');
+            if (openingCheckbox) openingCheckbox.addEventListener('change', () => window.toggleOpeningStockMode());
+        };
+
+        window.toggleOpeningStockMode = function() {
+            const opening = Boolean(document.getElementById('pjs-opening-stock')?.checked);
+            const unitsField = document.getElementById('pjs-units');
+            const unitsLabel = document.getElementById('pjs-units-label');
+            const note = document.getElementById('pjs-stock-mode-note');
+            if (!unitsField) return;
+            const plannedUnits = Math.max(1, Number(unitsField.dataset.plannedMax || 1));
+            if (opening) {
+                unitsField.removeAttribute('max');
+                if (unitsLabel) unitsLabel.textContent = 'Unidades que ya tienes fabricadas y disponibles';
+                if (note) note.innerHTML = 'Modo de alta inicial: se creará el producto con el total de unidades que ya tienes físicamente. <strong>No se descontará filamento de ninguna bobina</strong>, porque ese material ya se consumió antes de registrar la producción. La receta y el coste por unidad se calcularán usando las unidades previstas de esta placa, no el total de stock que estás dando de alta.';
+            } else {
+                unitsField.setAttribute('max', String(plannedUnits));
+                if (Number(unitsField.value) > plannedUnits) unitsField.value = String(plannedUnits);
+                if (unitsLabel) unitsLabel.textContent = 'Unidades buenas que entran al stock';
+                if (note) note.textContent = 'Esta operación descuenta el material de las bobinas asociadas y suma las unidades al Catálogo una sola vez. No crea una venta. Se utilizarán los gramos reales o estimados guardados en la placa.';
+            }
         };
 
         window.confirmPostPrintJobToStock = async function(id) {
@@ -3496,13 +3526,17 @@
             const jobPreview = printJobs.find(item => item.id === id);
             if (!jobPreview) return showToast('No se encuentra la placa.', 'error');
             const plannedUnits = Number(jobPreview.units || 1);
-            if (!Number.isInteger(units) || units < 1 || units > plannedUnits) {
-                showToast('Introduce un número entero de unidades buenas entre 1 y ' + plannedUnits + '.', 'error');
+            const createNewProduct = !jobPreview.productId;
+            const openingBalance = createNewProduct && Boolean(document.getElementById('pjs-opening-stock')?.checked);
+            const invalidCount = !Number.isInteger(units) || units < 1 || units > (openingBalance ? 1000000 : plannedUnits);
+            if (invalidCount) {
+                showToast(openingBalance
+                    ? 'Introduce un número entero de unidades disponibles mayor que cero.'
+                    : 'Introduce un número entero de unidades buenas entre 1 y ' + plannedUnits + '.', 'error');
                 return;
             }
             if (!CURRENT_USER_ID) return;
 
-            const createNewProduct = !jobPreview.productId;
             const newProductName = createNewProduct ? (document.getElementById('pjs-new-name')?.value || '').trim() : '';
             const newProductPriceRaw = createNewProduct ? (document.getElementById('pjs-new-price')?.value || '').trim() : '';
             const newProductPrice = createNewProduct ? Number(newProductPriceRaw) : null;
@@ -3537,7 +3571,12 @@
                         liveProduct = productSnap.data();
                     }
                     const liveUnits = Number(liveJob.units || 1);
-                    if (!Number.isInteger(units) || units < 1 || units > liveUnits) throw new Error('Las unidades buenas no pueden superar las previstas en la placa.');
+                    if (!Number.isInteger(units) || units < 1 || units > (openingBalance ? 1000000 : liveUnits)) {
+                        throw new Error(openingBalance ? 'El stock inicial debe ser un número entero positivo.' : 'Las unidades buenas no pueden superar las previstas en la placa.');
+                    }
+                    // En alta inicial, la cantidad de stock representa existencias acumuladas de varias placas.
+                    // La receta sigue dividiéndose por las unidades de ESTA placa para no falsear el coste unitario.
+                    const recipeUnits = openingBalance ? liveUnits : units;
 
                     const entries = Array.isArray(liveJob.materialsUsed) && liveJob.materialsUsed.length
                         ? liveJob.materialsUsed
@@ -3588,7 +3627,7 @@
                             materialId: row.materialId,
                             name: String(data.name || ''),
                             color: String(data.color || ''),
-                            gramsPerUnit: Number((row.grams / units).toFixed(3)),
+                            gramsPerUnit: Number((row.grams / recipeUnits).toFixed(3)),
                             referenceCost: Number.isFinite(referenceCost) && referenceCost >= 0 ? referenceCost : null,
                             totalWeight: Number.isFinite(totalWeight) && totalWeight > 0 ? totalWeight : null
                         };
@@ -3596,7 +3635,7 @@
                     const productionRecipeHasValidCosts = productionRecipe.every(item =>
                         item.referenceCost !== null && item.totalWeight !== null && item.gramsPerUnit > 0
                     );
-                    const updatedMaterialRows = materialSnapshots.map(({ row, data }) => {
+                    const updatedMaterialRows = openingBalance ? [] : materialSnapshots.map(({ row, data }) => {
                         const currentWeight = Number(data.currentWeight);
                         const totalWeight = Number(data.totalWeight);
                         if (![currentWeight, totalWeight].every(Number.isFinite) || totalWeight <= 0 || currentWeight < 0 || currentWeight > totalWeight) {
@@ -3608,7 +3647,8 @@
                         return { ...row, newWeight: Math.max(0, currentWeight - row.grams) };
                     });
 
-                    // Todas las lecturas y validaciones se completan antes de escribir.
+                    // En el alta inicial no se toca el filamento: la producción ya ocurrió fuera del gestor.
+                    // En una placa nueva, el descuento sigue siendo transaccional y exactamente una vez.
                     updatedMaterialRows.forEach(row => transaction.update(row.ref, { currentWeight: row.newWeight }));
                     const recipeWeightPerUnit = productionRecipe.reduce((sum, item) => sum + Number(item.gramsPerUnit || 0), 0);
                     const plateMinutes = liveJob.actualMinutes != null ? Number(liveJob.actualMinutes) : Number(liveJob.estimatedMinutes || 0);
@@ -3623,7 +3663,7 @@
                             name: newProductName,
                             materialId: productionRecipe[0].materialId,
                             weight: Number(recipeWeightPerUnit.toFixed(3)),
-                            hours: Number.isFinite(plateMinutes) && plateMinutes > 0 ? Number((plateMinutes / 60 / units).toFixed(3)) : 0,
+                            hours: Number.isFinite(plateMinutes) && plateMinutes > 0 ? Number((plateMinutes / 60 / recipeUnits).toFixed(3)) : 0,
                             price: newProductPrice,
                             stock: units,
                             archived: false,
@@ -3638,13 +3678,20 @@
                         stockPostedAt: now,
                         stockPostedProductId: productRef.id,
                         stockPostedUnits: units,
-                        stockPostedMaterialGrams: materialRows.map(row => ({ materialId: row.materialId, grams: Number(row.grams.toFixed(3)) })),
-                        stockPostedUsingActualGrams: hasActualGrams,
+                        stockPostedRecipeUnits: recipeUnits,
+                        stockRegistrationMode: openingBalance ? 'opening_balance' : 'production',
+                        stockPostedMaterialDeducted: !openingBalance,
+                        stockPostedMaterialGrams: openingBalance ? [] : materialRows.map(row => ({ materialId: row.materialId, grams: Number(row.grams.toFixed(3)) })),
+                        stockPostedUsingActualGrams: openingBalance ? false : hasActualGrams,
                         updatedAt: now
                     });
                 });
                 window.closeModal();
-                showToast((createNewProduct ? 'Producto creado: ' + postedProductName + '. ' : '') + 'Producción incorporada: bobinas descontadas y +' + units + ' unidades en stock.');
+                if (openingBalance) {
+                    showToast('Stock inicial creado: ' + units + ' unidades de ' + postedProductName + '. No se ha descontado filamento.');
+                } else {
+                    showToast((createNewProduct ? 'Producto creado: ' + postedProductName + '. ' : '') + 'Producción incorporada: bobinas descontadas y +' + units + ' unidades en stock.');
+                }
             } catch (err) {
                 console.error(err);
                 showToast('No se pudo incorporar la producción: ' + err.message, 'error');
