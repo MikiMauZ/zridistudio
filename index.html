@@ -1926,29 +1926,26 @@
             }
         };
 
+
         window.editProduct = function(id) {
             const p = products.find(x => x.id === id);
             if (!p) return;
-            const options = materials.map(m => `<option value="${safeText(m.id)}" ${m.id === p.materialId ? 'selected' : ''}>${safeText(m.name)} (${safeText(m.color)})</option>`).join('');
-            openModal(`
-                <h3 class="text-lg font-bold mb-4">Editar producto</h3>
-                <p class="text-xs text-slate-500 mb-3">Si hay unidades en stock, ventas antiguas o placas de Producción vinculadas, no cambies la bobina, los gramos ni las horas de fabricación. Si el producto tiene una receta multicolor registrada por Producción, esa mezcla se utiliza para calcular el coste y fabricar unidades. Para una receta nueva, crea otro producto.</p>
-                <div class="space-y-3">
-                    <input id="ep-name" value="${safeText(p.name)}" placeholder="Nombre" class="w-full border rounded-md p-2">
-                    <select id="ep-material" class="w-full border rounded-md p-2 bg-white">${options}</select>
-                    <input id="ep-weight" type="number" min="0.1" step="0.1" value="${safeText(p.weight)}" placeholder="Peso pieza (g)" class="w-full border rounded-md p-2">
-                    <input id="ep-hours" type="number" min="0" step="0.5" value="${safeText(p.hours || 0)}" placeholder="Horas" class="w-full border rounded-md p-2">
-                    <input id="ep-price" type="number" min="0" step="0.01" value="${safeText(p.price)}" placeholder="PVP" class="w-full border rounded-md p-2">
-                    <div>
-                        <label class="text-xs text-slate-500">Stock actual (unidades)</label>
-                        <input id="ep-stock" type="number" min="0" step="1" value="${safeText(p.stock || 0)}" class="w-full border rounded-md p-2">
-                    </div>
-                </div>
-                <div class="flex gap-2 mt-5">
-                    <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2 text-slate-600 hover:bg-slate-50">Cancelar</button>
-                    <button onclick="window.saveProduct('${id}')" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md py-2">Guardar</button>
-                </div>
-            `);
+            const hasVariants = Array.isArray(p.variants) && p.variants.length > 0;
+            const options = materials.map(m => '<option value="' + safeText(m.id) + '" ' + (m.id === p.materialId ? 'selected' : '') + '>' + safeText(m.name) + ' (' + safeText(m.color) + ')</option>').join('');
+            openModal('<h3 class="text-lg font-bold mb-4">Editar producto</h3>' +
+                '<p class="text-xs text-slate-500 mb-3">Si hay unidades en stock, ventas antiguas o placas de Producción vinculadas, no cambies la bobina, los gramos ni las horas de fabricación. Para una receta nueva, registra una nueva variante desde Producción.</p>' +
+                '<div class="space-y-3">' +
+                    '<input id="ep-name" value="' + safeText(p.name) + '" placeholder="Nombre" class="w-full border rounded-md p-2">' +
+                    '<select id="ep-material" class="w-full border rounded-md p-2 bg-white">' + options + '</select>' +
+                    '<input id="ep-weight" type="number" min="0.1" step="0.1" value="' + safeText(p.weight) + '" placeholder="Peso pieza (g)" class="w-full border rounded-md p-2">' +
+                    '<input id="ep-hours" type="number" min="0" step="0.5" value="' + safeText(p.hours || 0) + '" placeholder="Horas" class="w-full border rounded-md p-2">' +
+                    '<input id="ep-price" type="number" min="0" step="0.01" value="' + safeText(p.price) + '" placeholder="PVP" class="w-full border rounded-md p-2">' +
+                    '<div><label class="text-xs text-slate-500">Stock total (unidades)</label>' +
+                    '<input id="ep-stock" type="number" min="0" step="1" value="' + safeText(p.stock || 0) + '" class="w-full border rounded-md p-2" ' + (hasVariants ? 'disabled' : '') + '>' +
+                    (hasVariants ? '<p class="text-xs text-amber-700 mt-1">Este producto tiene variantes. Ajusta las unidades desde cada variante del catálogo; el total se calcula automáticamente.</p>' : '') +
+                    '</div></div>' +
+                '<div class="flex gap-2 mt-5"><button onclick="window.closeModal()" class="flex-1 border rounded-md py-2 text-slate-600 hover:bg-slate-50">Cancelar</button>' +
+                '<button onclick="window.saveProduct(\'' + id + '\')" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md py-2">Guardar</button></div>');
         };
 
         window.saveProduct = async function(id) {
@@ -1958,12 +1955,13 @@
                 const weight = Number(document.getElementById('ep-weight').value);
                 const hours = Number(document.getElementById('ep-hours').value || 0);
                 const price = Number(document.getElementById('ep-price').value);
-                const stock = Number(document.getElementById('ep-stock').value || 0);
+                const currentProduct = products.find(item => item.id === id);
+                const hasVariants = Array.isArray(currentProduct?.variants) && currentProduct.variants.length > 0;
+                const stock = hasVariants ? Number(currentProduct.stock || 0) : Number(document.getElementById('ep-stock').value || 0);
                 if (!name || !materials.some(item => item.id === materialId) || ![weight, hours, price, stock].every(Number.isFinite) || weight <= 0 || hours < 0 || price < 0 || !Number.isInteger(stock) || stock < 0) {
                     showToast('Revisa el producto: bobina existente, peso positivo y stock entero no negativo.', 'error');
                     return;
                 }
-                const currentProduct = products.find(item => item.id === id);
                 const historicalSales = sales.filter(item => item.productId === id ||
                     (currentProduct && item.isFromStock && !item.productId && item.projectName === 'Venta Stock: ' + currentProduct.name)
                 );
@@ -1983,192 +1981,12 @@
                     showToast('No cambies el nombre porque hay ventas antiguas vinculadas por nombre. Crea otro producto para conservar el histórico.', 'error');
                     return;
                 }
-                await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', id), {
-                    name, materialId, weight, hours, price, stock
-                });
+                await updateDoc(doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', id), { name, materialId, weight, hours, price, stock });
                 window.closeModal();
                 showToast('Producto actualizado');
             } catch (err) {
                 console.error(err);
                 showToast('No se pudo guardar: ' + err.message, 'error');
-            }
-        };
-
-        window.openSellModal = function(prodId) {
-            const p = products.find(x => x.id === prodId);
-            if (!p || Number(p.stock) < 1) return;
-            openModal(`
-                <h3 class="text-lg font-bold mb-1">Vender ${safeText(p.name)}</h3>
-                <p class="text-slate-500 text-sm mb-4">PVP: <span class="font-semibold text-green-600">${Number(p.price).toFixed(2)}€</span></p>
-                <div class="space-y-3">
-                    <div>
-                        <label class="text-xs text-slate-500">Propina extra (€) (Opcional)</label>
-                        <input id="sell-tip" type="number" step="0.01" placeholder="0.00" class="w-full border rounded-md p-2 mt-1">
-                    </div>
-                    <div>
-                        <label class="text-xs text-slate-500">Método de pago</label>
-                        <select id="sell-payment" class="w-full border rounded-md p-2 bg-white mt-1">
-                            <option value="Efectivo">Efectivo</option>
-                            <option value="Tarjeta">Tarjeta</option>
-                            <option value="Bizum">Bizum / Transferencia</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="flex gap-2 mt-5">
-                    <button onclick="window.closeModal()" class="flex-1 border rounded-md py-2 text-slate-600 hover:bg-slate-50">Cancelar</button>
-                    <button onclick="window.sellProduct('${prodId}')" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-md py-2">Confirmar venta</button>
-                </div>
-            `);
-        };
-
-        // ---------- ACCIONES COMPARTIDAS ----------
-        window.deleteDocItem = async (col, id, matId = null, grams = 0, isFromStock = false, prodId = null) => {
-            if (col === 'materials') {
-                const usedByProducts = products.some(item => item.materialId === id ||
-                    (Array.isArray(item.productionRecipe) && item.productionRecipe.some(recipe => recipe.materialId === id)) ||
-                    (Array.isArray(item.variants) && item.variants.some(variant => Array.isArray(variant.recipe) && variant.recipe.some(recipe => recipe.materialId === id)))
-                );
-                const usedBySales = sales.some(item => item.materialId === id);
-                const usedByPrintJobs = printJobs.some(job =>
-                    job.materialId === id || (Array.isArray(job.materialsUsed) && job.materialsUsed.some(entry => entry.materialId === id))
-                );
-                if (usedByProducts || usedBySales || usedByPrintJobs) {
-                    showToast('No se puede borrar esta bobina porque está vinculada a productos, ventas o producción. Pon el stock a cero o renómbrala como agotada para conservar el histórico.', 'error');
-                    return;
-                }
-            }
-
-            if (col === 'orders' && printJobs.some(job => job.orderId === id)) {
-                showToast('No se puede borrar este pedido mientras tenga placas de Producción vinculadas. Desvincúlalas primero para conservar la trazabilidad.', 'error');
-                return;
-            }
-
-            if (col === 'products') {
-                const product = products.find(item => item.id === id);
-                const hasStock = Number(product?.stock || 0) > 0;
-                const hasSales = sales.some(item => item.productId === id ||
-                    (product && item.projectName === 'Venta Stock: ' + product.name)
-                );
-                const hasProduction = printJobs.some(job => job.productId === id);
-                if (hasStock || hasSales || hasProduction) {
-                    showToast('No se puede borrar este producto mientras tenga stock, ventas o placas de Producción asociadas. Consérvalo para mantener el histórico.', 'error');
-                    return;
-                }
-            }
-
-            if (!confirm('¿Seguro que quieres borrar esto de forma permanente?')) return;
-
-            try {
-                const itemRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, col, id);
-                if (col === 'sales') {
-                    await runTransaction(db, async (transaction) => {
-                        const saleSnap = await transaction.get(itemRef);
-                        if (!saleSnap.exists()) throw new Error('La venta ya no existe.');
-                        const liveSale = saleSnap.data();
-                        const stockSale = Boolean(liveSale.isFromStock ?? isFromStock);
-
-                        if (stockSale) {
-                            const linkedProductId = liveSale.productId || (prodId && prodId !== 'undefined' ? prodId : null);
-                            if (!linkedProductId) throw new Error('Esta venta de stock no tiene el producto asociado. No se ha borrado para evitar descuadrar el inventario.');
-                            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', linkedProductId);
-                            const productSnap = await transaction.get(productRef);
-                            if (!productSnap.exists()) throw new Error('El producto asociado ya no existe. No se ha borrado la venta ni modificado el inventario.');
-                            const productData = productSnap.data();
-                            const stock = Number(productData.stock || 0);
-                            if (!Number.isInteger(stock) || stock < 0) throw new Error('El stock actual del producto no es válido.');
-                            const restoreUpdate = { stock: stock + 1 };
-                            if (liveSale.variantId) {
-                                const variants = Array.isArray(productData.variants) ? productData.variants : [];
-                                const target = variants.find(item => String(item.id) === String(liveSale.variantId));
-                                if (!target) throw new Error('La variante de la venta ya no existe. No se ha borrado la venta ni modificado el inventario.');
-                                restoreUpdate.variants = variants.map(item => String(item.id) === String(liveSale.variantId)
-                                    ? { ...item, stock: Number(item.stock || 0) + 1, updatedAt: new Date().toISOString() } : item);
-                            }
-                            transaction.update(productRef, restoreUpdate);
-                        } else {
-                            const linkedMaterialId = liveSale.materialId || (matId && matId !== 'undefined' ? matId : null);
-                            if (!linkedMaterialId) throw new Error('Esta venta no tiene una bobina asociada. No se ha borrado para no perder la trazabilidad del material.');
-                            const materialRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', linkedMaterialId);
-                            const materialSnap = await transaction.get(materialRef);
-                            if (!materialSnap.exists()) throw new Error('La bobina asociada ya no existe. No se ha borrado la venta ni modificado el inventario.');
-                            const weight = Number(materialSnap.data().currentWeight);
-                            const totalWeight = Number(materialSnap.data().totalWeight);
-                            const gramsToRestore = Number(liveSale.gramsUsed ?? grams ?? 0);
-                            const restoredWeight = weight + gramsToRestore;
-                            if (![weight, totalWeight, gramsToRestore, restoredWeight].every(Number.isFinite) || totalWeight <= 0 || weight < 0 || gramsToRestore < 0 || restoredWeight > totalWeight) {
-                                throw new Error('La devolución superaría el peso total o el stock de la bobina no es válido. No se ha borrado la venta.');
-                            }
-                            transaction.update(materialRef, { currentWeight: restoredWeight });
-                        }
-
-                        transaction.delete(itemRef);
-                    });
-                } else {
-                    await deleteDoc(itemRef);
-                }
-                showToast('Elemento borrado correctamente');
-            } catch (e) {
-                console.error(e);
-                showToast('Hubo un error al borrar: ' + e.message, 'error');
-            }
-        };
-
-
-        window.fabricateProduct = async (prodId, variantId = null) => {
-            const product = products.find(item => item.id === prodId);
-            if (!product) return;
-            if (productIsArchived(product)) return showToast('Este producto está archivado. Restáuralo antes de fabricar más unidades.', 'error');
-            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId);
-            try {
-                let fabricatedVariantName = '';
-                await runTransaction(db, async (transaction) => {
-                    const productSnap = await transaction.get(productRef);
-                    if (!productSnap.exists()) throw new Error('Producto no encontrado.');
-                    const liveProduct = productSnap.data();
-                    const variants = Array.isArray(liveProduct.variants) ? liveProduct.variants : [];
-                    let selectedVariant = null;
-                    if (variantId) {
-                        selectedVariant = variants.find(item => String(item.id) === String(variantId));
-                        if (!selectedVariant) throw new Error('La variante seleccionada ya no existe. Actualiza el catálogo.');
-                    } else if (variants.length) throw new Error('Este producto tiene variantes. Fabrica desde el botón de la combinación correspondiente.');
-                    const recipe = selectedVariant ? (Array.isArray(selectedVariant.recipe) ? selectedVariant.recipe : []) :
-                        (Array.isArray(liveProduct.productionRecipe) && liveProduct.productionRecipe.length ? liveProduct.productionRecipe :
-                        [{ materialId: liveProduct.materialId, gramsPerUnit: liveProduct.weight }]);
-                    const recipeLines = recipe.map(item => ({ materialId: item.materialId, grams: Number(item.gramsPerUnit) }));
-                    if (!recipeLines.length || recipeLines.some(line => !line.materialId || !Number.isFinite(line.grams) || line.grams <= 0)) throw new Error('La receta de esta variante no tiene bobinas y gramos válidos.');
-                    const gramsByMaterial = new Map();
-                    recipeLines.forEach(line => gramsByMaterial.set(line.materialId, (gramsByMaterial.get(line.materialId) || 0) + line.grams));
-                    const materialRows = [...gramsByMaterial.entries()].map(([materialId, grams]) => ({ materialId, grams, ref: doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', materialId) }));
-                    const materialSnapshots = [];
-                    for (const row of materialRows) {
-                        const snapshot = await transaction.get(row.ref);
-                        if (!snapshot.exists()) throw new Error('Filamento no encontrado: ' + row.materialId);
-                        materialSnapshots.push({ row, data: snapshot.data() });
-                    }
-                    const existingStock = Number(liveProduct.stock || 0);
-                    if (!Number.isInteger(existingStock) || existingStock < 0) throw new Error('El stock actual del producto no es válido.');
-                    if (selectedVariant) {
-                        const variantStock = Number(selectedVariant.stock || 0);
-                        if (!Number.isInteger(variantStock) || variantStock < 0) throw new Error('El stock actual de la variante no es válido.');
-                        fabricatedVariantName = selectedVariant.name || '';
-                    }
-                    const updates = materialSnapshots.map(({ row, data }) => {
-                        const available = Number(data.currentWeight);
-                        const totalWeight = Number(data.totalWeight);
-                        if (![available, totalWeight].every(Number.isFinite) || totalWeight <= 0 || available < 0 || available > totalWeight) throw new Error('El stock actual de una bobina no es válido.');
-                        if (available + 0.0001 < row.grams) throw new Error('No hay suficiente filamento en la bobina ' + (data.name || row.materialId) + '. Necesitas ' + row.grams.toFixed(1) + ' g y quedan ' + available.toFixed(1) + ' g.');
-                        return { ref: row.ref, currentWeight: Math.max(0, available - row.grams) };
-                    });
-                    updates.forEach(item => transaction.update(item.ref, { currentWeight: item.currentWeight }));
-                    const productUpdate = { stock: existingStock + 1 };
-                    if (selectedVariant) productUpdate.variants = variants.map(item => String(item.id) === String(variantId)
-                        ? { ...item, stock: Number(item.stock || 0) + 1, updatedAt: new Date().toISOString() } : item);
-                    transaction.update(productRef, productUpdate);
-                });
-                showToast('Fabricado: +1 ' + product.name + (fabricatedVariantName ? ' · ' + fabricatedVariantName : ''));
-            } catch (err) {
-                console.error(err);
-                showToast('No se pudo fabricar: ' + err.message, 'error');
             }
         };
 
