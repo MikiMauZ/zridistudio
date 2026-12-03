@@ -2067,6 +2067,98 @@
             }
         };
 
+
+        // FABRICAR UNA UNIDAD: descuenta la receta de la variante elegida y actualiza sus existencias.
+        window.fabricateProduct = async function(prodId, variantId = null) {
+            const product = products.find(item => item.id === prodId);
+            if (!product) return showToast('Producto no encontrado.', 'error');
+            if (productIsArchived(product)) return showToast('Este producto está archivado. Restáuralo antes de fabricar más unidades.', 'error');
+            if (!CURRENT_USER_ID) return showToast('Inicia sesión antes de fabricar.', 'error');
+
+            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId);
+            try {
+                let fabricatedVariantName = '';
+                await runTransaction(db, async (transaction) => {
+                    const productSnap = await transaction.get(productRef);
+                    if (!productSnap.exists()) throw new Error('Producto no encontrado.');
+                    const liveProduct = productSnap.data();
+                    const variants = Array.isArray(liveProduct.variants) ? liveProduct.variants : [];
+                    let selectedVariant = null;
+
+                    if (variantId) {
+                        selectedVariant = variants.find(item => String(item.id) === String(variantId));
+                        if (!selectedVariant) throw new Error('No se encuentra la variante elegida. Actualiza el catálogo.');
+                    } else if (variants.length) {
+                        throw new Error('Este producto tiene variantes. Pulsa Fabricar +1 en la combinación de colores correspondiente.');
+                    }
+
+                    const recipe = selectedVariant
+                        ? (Array.isArray(selectedVariant.recipe) ? selectedVariant.recipe : [])
+                        : (Array.isArray(liveProduct.productionRecipe) && liveProduct.productionRecipe.length
+                            ? liveProduct.productionRecipe
+                            : [{ materialId: liveProduct.materialId, gramsPerUnit: liveProduct.weight }]);
+
+                    if (!recipe.length) throw new Error('El producto no tiene una receta de fabricación registrada.');
+                    const gramsByMaterial = new Map();
+                    recipe.forEach(item => {
+                        const materialId = String(item.materialId || '');
+                        const grams = Number(item.gramsPerUnit);
+                        if (!materialId || !Number.isFinite(grams) || grams <= 0) {
+                            throw new Error('La receta contiene una bobina o una cantidad de gramos no válida.');
+                        }
+                        gramsByMaterial.set(materialId, (gramsByMaterial.get(materialId) || 0) + grams);
+                    });
+
+                    const materialRows = [...gramsByMaterial.entries()].map(([materialId, grams]) => ({
+                        materialId,
+                        grams,
+                        ref: doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'materials', materialId)
+                    }));
+
+                    const materialSnapshots = [];
+                    for (const row of materialRows) {
+                        const snapshot = await transaction.get(row.ref);
+                        if (!snapshot.exists()) throw new Error('No se encuentra la bobina de la receta: ' + row.materialId);
+                        materialSnapshots.push({ row, data: snapshot.data() });
+                    }
+
+                    const productStock = Number(liveProduct.stock || 0);
+                    if (!Number.isInteger(productStock) || productStock < 0) throw new Error('El stock total del producto no es válido.');
+                    if (selectedVariant) {
+                        const variantStock = Number(selectedVariant.stock || 0);
+                        if (!Number.isInteger(variantStock) || variantStock < 0) throw new Error('El stock de la variante no es válido.');
+                        fabricatedVariantName = String(selectedVariant.name || '');
+                    }
+
+                    const materialUpdates = materialSnapshots.map(({ row, data }) => {
+                        const currentWeight = Number(data.currentWeight);
+                        const totalWeight = Number(data.totalWeight);
+                        if (!Number.isFinite(currentWeight) || !Number.isFinite(totalWeight) || totalWeight <= 0 || currentWeight < 0 || currentWeight > totalWeight) {
+                            throw new Error('El inventario de la bobina ' + (data.name || row.materialId) + ' no es válido.');
+                        }
+                        if (currentWeight + 0.0001 < row.grams) {
+                            throw new Error('No hay suficiente filamento en ' + (data.name || row.materialId) + '. Necesitas ' + row.grams.toFixed(1) + ' g y quedan ' + currentWeight.toFixed(1) + ' g.');
+                        }
+                        return { ref: row.ref, currentWeight: Math.max(0, currentWeight - row.grams) };
+                    });
+
+                    materialUpdates.forEach(update => transaction.update(update.ref, { currentWeight: update.currentWeight }));
+                    const productUpdate = { stock: productStock + 1 };
+                    if (selectedVariant) {
+                        productUpdate.variants = variants.map(item => String(item.id) === String(variantId)
+                            ? { ...item, stock: Number(item.stock || 0) + 1, updatedAt: new Date().toISOString() }
+                            : item);
+                    }
+                    transaction.update(productRef, productUpdate);
+                });
+
+                showToast('Fabricado: +1 ' + product.name + (fabricatedVariantName ? ' · ' + fabricatedVariantName : '') + '. Filamento descontado.');
+            } catch (err) {
+                console.error('Error al fabricar una unidad:', err);
+                showToast('No se pudo fabricar: ' + err.message, 'error');
+            }
+        };
+
         window.adjustStock = async (prodId, change, variantId = null) => {
             const step = Number(change);
             if (!Number.isInteger(step) || step === 0) return;
