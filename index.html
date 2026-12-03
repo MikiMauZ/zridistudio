@@ -2024,6 +2024,7 @@
                 return '<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col h-full"><div class="flex justify-between items-start mb-2"><div class="min-w-0"><h4 class="font-bold text-slate-800 text-lg">' + safeText(p.name) + '</h4>' +
                     (archived ? '<span class="inline-flex mt-1 text-[10px] font-bold uppercase tracking-wider rounded-full px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200">Archivado · No fabricar</span>' : '') +
                     '</div><div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-full px-1">' + stockControls + '</div></div>' +
+                    (archived ? '' : '<button type="button" onclick="window.openAddVariantModal(\'' + p.id + '\')" class="w-full mb-3 py-2 px-3 rounded-lg border border-dashed border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-sm font-semibold text-left"><i class="fa-solid fa-plus mr-2"></i>Añadir variante sin crear placa</button>') +
                     (variants.length
                         ? '<div class="text-sm text-slate-500 mb-3"><p>Este producto tiene ' + variants.length + ' variante(s). Cada combinación mantiene su propia receta y sus propias unidades.</p></div><div class="space-y-2 mb-4">' + variantRows + unassignedRow + '</div>'
                         : '<div class="text-sm text-slate-500 mb-4 flex-grow"><p><i class="fa-solid fa-weight-hanging w-4"></i> ' + (legacyRecipe.length ? 'Receta: ' + safeText(legacyRecipeText) : safeText(legacyRecipeText)) + '</p><p><i class="fa-regular fa-clock w-4"></i> ' + safeText(p.hours || 0) + 'h de impresión</p>' +
@@ -2648,6 +2649,79 @@
             } catch (err) {
                 console.error('Error al fabricar una unidad:', err);
                 showToast('No se pudo fabricar: ' + err.message, 'error');
+            }
+        };
+
+        // ---------- ALTA MANUAL DE VARIANTES DESDE STOCK ----------
+        window.openAddVariantModal = function(prodId) {
+            const product = products.find(item => String(item.id) === String(prodId));
+            if (!product || productIsArchived(product)) return;
+            openModal(
+                '<h3 class="text-lg font-bold mb-1">Añadir variante</h3>' +
+                '<p class="text-sm text-slate-500 mb-4">' + safeText(product.name) + '</p>' +
+                '<div class="space-y-3">' +
+                    '<div><label for="av-name" class="block text-xs font-semibold text-slate-600 mb-1">Nombre de la variante</label><input id="av-name" type="text" maxlength="100" placeholder="Ej. Negro / Rojo / Arcoíris" class="w-full border rounded-md p-2" autocomplete="off"></div>' +
+                    '<div><label for="av-stock" class="block text-xs font-semibold text-slate-600 mb-1">Unidades que ya tienes hechas</label><input id="av-stock" type="number" min="0" max="999999" step="1" value="0" inputmode="numeric" class="w-full border rounded-md p-2"><p class="text-xs text-slate-500 mt-1">Déjalo en 0 si todavía no has fabricado ninguna. Este alta no consume filamento.</p></div>' +
+                '</div>' +
+                '<div class="flex gap-2 mt-5">' +
+                    '<button type="button" onclick="window.closeModal()" class="flex-1 border rounded-md py-2 text-slate-600 hover:bg-slate-50">Cancelar</button>' +
+                    '<button type="button" onclick="window.saveNewVariant(\'' + safeText(prodId) + '\')" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md py-2">Crear variante</button>' +
+                '</div>'
+            );
+            document.getElementById('av-name')?.focus();
+        };
+
+        window.saveNewVariant = async function(prodId) {
+            const name = String(document.getElementById('av-name')?.value || '').trim();
+            const stockRaw = String(document.getElementById('av-stock')?.value ?? '0').trim();
+            const initialStock = Number(stockRaw);
+            if (!name || name.length > 100) {
+                showToast('Escribe un nombre de variante de hasta 100 caracteres.', 'error');
+                return;
+            }
+            if (stockRaw === '' || !Number.isInteger(initialStock) || initialStock < 0 || initialStock > 999999) {
+                showToast('El stock inicial debe ser un número entero igual o superior a 0.', 'error');
+                return;
+            }
+            if (!CURRENT_USER_ID) return showToast('Inicia sesión antes de añadir variantes.', 'error');
+
+            const productRef = doc(db, 'artifacts', APP_ID, 'users', CURRENT_USER_ID, 'products', prodId);
+            const newVariantId = 'var_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+            const now = new Date().toISOString();
+            try {
+                await runTransaction(db, async transaction => {
+                    const snapshot = await transaction.get(productRef);
+                    if (!snapshot.exists()) throw new Error('El producto ya no existe.');
+                    const liveProduct = snapshot.data();
+                    if (productIsArchived(liveProduct)) throw new Error('El producto está archivado. Restáuralo antes de añadir variantes.');
+                    const variants = Array.isArray(liveProduct.variants) ? liveProduct.variants.slice() : [];
+                    const duplicate = variants.some(item => String(item.name || '').trim().toLocaleLowerCase('es') === name.toLocaleLowerCase('es'));
+                    if (duplicate) throw new Error('Ya existe una variante con ese nombre. Escribe otro nombre o usa la variante existente.');
+                    const currentStock = Number(liveProduct.stock || 0);
+                    if (!Number.isInteger(currentStock) || currentStock < 0) throw new Error('El stock total actual del producto no es válido.');
+
+                    variants.push({
+                        id: newVariantId,
+                        name,
+                        stock: initialStock,
+                        recipe: [],
+                        hours: 0,
+                        recipeCostStatus: 'pending',
+                        manuallyCreated: true,
+                        createdAt: now,
+                        updatedAt: now
+                    });
+                    transaction.update(productRef, {
+                        stock: currentStock + initialStock,
+                        variants,
+                        updatedAt: now
+                    });
+                });
+                window.closeModal();
+                showToast('Variante «' + name + '» añadida' + (initialStock ? ' con ' + initialStock + ' unidades.' : '. Cuando la fabriques, podrás asociarle su receta desde Producción.'));
+            } catch (error) {
+                console.error('Error al añadir variante desde Stock:', error);
+                showToast('No se pudo añadir la variante: ' + error.message, 'error');
             }
         };
 
